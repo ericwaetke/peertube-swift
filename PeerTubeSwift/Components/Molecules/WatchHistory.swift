@@ -56,28 +56,6 @@ struct WatchHistoryFeature {
       VideoCardFeature()
     }
   }
-
-  //  private func loadWatchHistoryFromDB() async throws -> [VideoRow] {
-  //    try await database.read { db in
-  //      let allVideos =
-  //        Video
-  //        .order { $0.publishDate.desc() }
-  //        .leftJoin(VideoChannel.all) { $0.channelID.eq($1.id) }
-  //        .leftJoin(Instance.all) { $0.instanceID.eq($2.host) }
-  //
-  //      let rows =
-  //        try allVideos
-  //        .select { VideoRow.Columns(video: $0, channel: $1, instance: $2) }
-  //        .fetchAll(db)
-  //
-  //      return rows.filter { row in
-  //        guard let currentTime = row.video.currentTime else {
-  //          return false
-  //        }
-  //        return currentTime > 0
-  //      }
-  //    }
-  //  }
 }
 
 struct WatchHistory: View {
@@ -100,4 +78,17 @@ struct WatchHistory: View {
       store.send(.onTask)
     }
   }
+}
+
+#Preview(
+  traits: .dependencies {
+    try $0.bootstrapDatabase()
+    try $0.defaultDatabase.seed()
+    try $0.defaultDatabase.seedWatchHistory()
+  }
+) {
+  WatchHistory(
+    store: Store(initialState: WatchHistoryFeature.State()) {
+      WatchHistoryFeature()
+    })
 }

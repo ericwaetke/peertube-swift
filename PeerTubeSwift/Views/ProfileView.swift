@@ -217,6 +217,7 @@ struct ProfileTabView: View {
             action: \.watchHistory
           )
         )
+        .listRowInsets(EdgeInsets())
       } header: {
         HStack {
           Text("Watch History")
@@ -232,21 +233,22 @@ struct ProfileTabView: View {
         }
       }
 
-      Section {
-
-      } header: {
-        HStack {
-          Text("Playlists")
-            .font(
-              CustomFont.inclusiveSansSemiBold.swiftUIFont(size: 13, relativeTo: .footnote)
-            )
-            .textCase(.uppercase)
-            .foregroundStyle(Color("Label/Secondary"))
-          Spacer()
-          Button("Show All") {}
-        }
-      }
-    }
+      // TODO: Add this section lol
+//      Section {
+//
+//      } header: {
+//        HStack {
+//          Text("Playlists")
+//            .font(
+//              CustomFont.inclusiveSansSemiBold.swiftUIFont(size: 13, relativeTo: .footnote)
+//            )
+//            .textCase(.uppercase)
+//            .foregroundStyle(Color("Label/Secondary"))
+//          Spacer()
+//          Button("Show All") {}
+//        }
+//      }
+//    }
     .navigationTitle("Your Profile")
     .task {
       self.store.send(.onAppear)
@@ -259,12 +261,13 @@ struct ProfileTabView: View {
   }
 }
 
-#Preview {
-  let _ = prepareDependencies {
-    try! $0.bootstrapDatabase()
-    try! $0.defaultDatabase.seed()
+#Preview(
+  traits: .dependencies {
+    try $0.bootstrapDatabase()
+    try $0.defaultDatabase.seed()
+    try $0.defaultDatabase.seedWatchHistory()
   }
-
+) {
   ProfileTab(
     store: Store(initialState: ProfileTabFeature.State()) {
       ProfileTabFeature()
