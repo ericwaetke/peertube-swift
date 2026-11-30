@@ -74,7 +74,7 @@ struct VideoDetailsFeature {
 
     case delegate(Delegate)
 
-    enum Delegate {
+    @CasePathable enum Delegate {
       case navigateToChannel(host: String, channel: TubeSDK.VideoChannel)
       case navigateToVideo(host: String, videoId: String, channelId: String?)
       case playbackStateChanged(isPlaying: Bool)

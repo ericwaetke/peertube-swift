@@ -44,7 +44,7 @@ struct SearchTabFeature {
     case triggerUpdateSuggestions(String)
     case updateSuggestions([PeerSeekSDK.Suggestion])
 
-    enum Delegate {
+    @CasePathable enum Delegate {
       case openSettings
     }
   }

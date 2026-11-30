@@ -33,7 +33,7 @@ struct FeedTabFeature {
 
     case delegate(Delegate)
 
-    enum Delegate {
+    @CasePathable enum Delegate {
       case openSettings
     }
   }

@@ -13,7 +13,7 @@ struct WatchHistoryFeature {
     case onTask
     case cards(IdentifiedActionOf<VideoCardFeature>)
     case delegate(Delegate)
-    enum Delegate: Equatable {
+    @CasePathable enum Delegate: Equatable {
       case videoTapped(row: VideoRow)
       case channelTapped(row: VideoRow)
     }

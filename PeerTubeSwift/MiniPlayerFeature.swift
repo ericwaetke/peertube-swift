@@ -63,7 +63,7 @@ struct MiniPlayerFeature {
     case videoRegistered(PlayerManager.VideoInfo)
   }
 
-  enum Delegate: Equatable {
+  @CasePathable enum Delegate: Equatable {
     case restoreVideo(PlayerManager.VideoInfo)
   }
 

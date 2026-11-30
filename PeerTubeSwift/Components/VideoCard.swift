@@ -61,7 +61,7 @@ struct VideoCardFeature {
     case userBadge(UserBadgeFeature.Action)
     case delegate(Delegate)
 
-    enum Delegate: Equatable {
+    @CasePathable enum Delegate: Equatable {
       case videoTapped
       case openChannel
     }

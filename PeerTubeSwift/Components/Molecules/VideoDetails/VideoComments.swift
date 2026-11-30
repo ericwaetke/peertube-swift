@@ -33,7 +33,7 @@ struct VideoCommentsFeature {
     case composeSheet(PresentationAction<CommentComposeFeature.Action>)
     case delegate(Delegate)
 
-    enum Delegate {
+    @CasePathable enum Delegate {
       case seekTo(Int)
     }
   }

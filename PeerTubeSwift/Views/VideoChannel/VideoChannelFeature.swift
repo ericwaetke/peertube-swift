@@ -113,7 +113,7 @@ struct VideoChannelFeature {
 
     case delegate(Delegate)
 
-    enum Delegate: Equatable {
+    @CasePathable enum Delegate: Equatable {
       case navigateToVideo(host: String, videoId: String)
     }
   }

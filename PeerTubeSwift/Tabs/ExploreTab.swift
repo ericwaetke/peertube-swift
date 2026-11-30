@@ -44,7 +44,7 @@ struct ExploreTabFeature {
 
     case delegate(Delegate)
 
-    enum Delegate {
+    @CasePathable enum Delegate {
       case openSettings
     }
   }

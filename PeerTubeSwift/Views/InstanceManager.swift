@@ -224,7 +224,7 @@ struct InstanceManagerFeature {
   }
 }
 
-enum NetworkError: Error, Equatable {
+@CasePathable enum NetworkError: Error, Equatable {
   case badURL
   case connectionFailed(String)
 }

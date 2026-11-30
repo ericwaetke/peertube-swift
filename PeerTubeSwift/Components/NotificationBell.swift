@@ -28,7 +28,7 @@ struct NotificationBellFeature {
     case alert(PresentationAction<AlertAction>)
     case delegate(Delegate)
 
-    enum Delegate: Equatable {
+    @CasePathable enum Delegate: Equatable {
       case notificationStateChanged(channelId: String, isOn: Bool)
     }
   }
