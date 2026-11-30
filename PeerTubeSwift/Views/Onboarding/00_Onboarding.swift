@@ -375,6 +375,14 @@ struct OnboardingView: View {
 
         Spacer()
       }
+      if store.onboardingStep.skipButtonVisible {
+        Button {
+          store.send(.skipButtonTapped)
+        } label: {
+          Text("Skip")
+        }
+        .transition(.offset(y: 50).combined(with: .blurReplace))
+      }
       if store.onboardingStep.nextButtonVisible {
         O_NextButtonView(store: store.scope(state: \.nextButton, action: \.nextButton))
       }
