@@ -1,33 +1,37 @@
 import ComposableArchitecture
 import SQLiteData
 import SwiftUI
+import TubeSDK
 
 @Reducer
 struct WatchHistoryFeature {
   @ObservableState
   struct State: Equatable {
+    @Shared(.inMemory("client")) var client: TubeSDKClient?
     var cards: IdentifiedArrayOf<VideoCardFeature.State> = []
   }
 
   enum Action {
     case onTask
+    case watchHistoryResponse([VideoRow])
     case cards(IdentifiedActionOf<VideoCardFeature>)
     case delegate(Delegate)
+
     @CasePathable enum Delegate: Equatable {
       case videoTapped(row: VideoRow)
       case channelTapped(row: VideoRow)
     }
-    case watchHistoryResponse([VideoRow])
   }
 
   @Dependency(\.defaultDatabase) var database
+  @Dependency(\.watchHistoryClient) var watchHistoryClient
 
   var body: some ReducerOf<Self> {
     Reduce { state, action in
       switch action {
       case .onTask:
-        return .run { send in
-          if let rows = try? await self.loadWatchHistoryFromDB() {
+        return .run { [client = state.client] send in
+          if let rows = try? await watchHistoryClient.load(client: client) {
             await send(.watchHistoryResponse(rows))
           }
         }
@@ -53,27 +57,27 @@ struct WatchHistoryFeature {
     }
   }
 
-  private func loadWatchHistoryFromDB() async throws -> [VideoRow] {
-    try await database.read { db in
-      let allVideos =
-        Video
-        .order { $0.publishDate.desc() }
-        .leftJoin(VideoChannel.all) { $0.channelID.eq($1.id) }
-        .leftJoin(Instance.all) { $0.instanceID.eq($2.host) }
-
-      let rows =
-        try allVideos
-        .select { VideoRow.Columns(video: $0, channel: $1, instance: $2) }
-        .fetchAll(db)
-
-      return rows.filter { row in
-        guard let currentTime = row.video.currentTime else {
-          return false
-        }
-        return currentTime > 0
-      }
-    }
-  }
+  //  private func loadWatchHistoryFromDB() async throws -> [VideoRow] {
+  //    try await database.read { db in
+  //      let allVideos =
+  //        Video
+  //        .order { $0.publishDate.desc() }
+  //        .leftJoin(VideoChannel.all) { $0.channelID.eq($1.id) }
+  //        .leftJoin(Instance.all) { $0.instanceID.eq($2.host) }
+  //
+  //      let rows =
+  //        try allVideos
+  //        .select { VideoRow.Columns(video: $0, channel: $1, instance: $2) }
+  //        .fetchAll(db)
+  //
+  //      return rows.filter { row in
+  //        guard let currentTime = row.video.currentTime else {
+  //          return false
+  //        }
+  //        return currentTime > 0
+  //      }
+  //    }
+  //  }
 }
 
 struct WatchHistory: View {

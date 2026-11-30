@@ -13,6 +13,8 @@ import TubeSDK
 
 @Reducer
 enum ProfileTabPath {
+  //  case channelDetails(VideoChannelFeature)
+  //  case feed(FeedFeature)
   case settings(SettingsFeature)
 }
 extension ProfileTabPath.State: Equatable {}
@@ -60,6 +62,10 @@ struct ProfileTab: View {
       switch store.case {
       case .settings(let store):
         SettingsView(store: store)
+      //      case .channelDetails(_):
+      //        <#code#>
+      //      case .feed(_):
+      //        <#code#>
       }
     }
   }

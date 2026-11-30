@@ -205,24 +205,8 @@ struct FeedFeature {
       var rows: [VideoRow] = []
 
       for video in videos {
-        if try Instance.find(video.instance.host).fetchOne(db) == nil {
-          try Instance.insert { video.instance }.execute(db)
-        }
-
-        let channel =
-          try VideoChannel
-          .upsert { video.channel }
-          .returning(\.self)
-          .fetchOne(db)
-
-        let insertedVideo =
-          try Video
-          .upsert { Video(assembledVideo: video) }
-          .returning(\.self)
-          .fetchOne(db)
-
-        if let insertedVideo = insertedVideo {
-          rows.append(VideoRow(video: insertedVideo, channel: channel, instance: video.instance))
+        if let newVideo = try saveVideo(video, in: db) {
+          rows.append(newVideo)
         }
       }
       return rows

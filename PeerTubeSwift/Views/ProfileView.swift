@@ -49,6 +49,7 @@ struct ProfileTabViewFeature {
 
     case dismiss
 
+    case showAllWatchHistoryButtonTapped
     case watchHistory(WatchHistoryFeature.Action)
 
     case delegate(Delegate)
@@ -155,6 +156,8 @@ struct ProfileTabViewFeature {
         return .run { @MainActor _ in
           await PeerTubeSwiftApp.performSubscriptionRefresh()
         }
+      case .showAllWatchHistoryButtonTapped:
+        return .none
       }
     }
     .ifLet(\.$login, action: \.login) {
@@ -223,7 +226,9 @@ struct ProfileTabView: View {
             .textCase(.uppercase)
             .foregroundStyle(Color("Label/Secondary"))
           Spacer()
-          Button("Show All") {}
+          Button("Show All") {
+            store.send(.showAllWatchHistoryButtonTapped)
+          }
         }
       }
 
