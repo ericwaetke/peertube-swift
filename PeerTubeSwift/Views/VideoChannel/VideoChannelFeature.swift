@@ -9,6 +9,30 @@ import Foundation
 import SQLiteData
 import TubeSDK
 
+// try home instance first, then videos instance
+private enum FederatedFetch<Value> {
+  case success(Value, usedFallback: Bool)
+  case failure
+}
+
+private func fetchThroughHomeThenRemote<Value>(
+  preferred: TubeSDKClient,
+  fallback: TubeSDKClient,
+  operation: (TubeSDKClient) async throws -> Value
+) async -> FederatedFetch<Value> {
+  do {
+    return .success(try await operation(preferred), usedFallback: false)
+  } catch {
+    // home instance may not have federated channel
+    // Try its own instance before failing
+    do {
+      return .success(try await operation(fallback), usedFallback: true)
+    } catch {
+      return .failure
+    }
+  }
+}
+
 @Reducer
 struct VideoChannelFeature {
   @ObservableState
@@ -16,6 +40,10 @@ struct VideoChannelFeature {
     let host: String
     @Shared(.inMemory("client")) var client: TubeSDKClient = try! TubeSDKClient(
       scheme: "https", host: "peertube.wtf")
+
+    var apiClient: TubeSDKClient
+    // channel's home instance, used as a fallback for non-federated channels
+    var remoteClient: TubeSDKClient
 
     var channelPreview: ChannelPreviewFeature.State
 
@@ -45,12 +73,18 @@ struct VideoChannelFeature {
       self.host = host
       self.instance = instance
       self.videoDetails = videoDetails
+      let fallbackClient =
+        (try? TubeSDKClient(scheme: "https", host: host))
+        ?? (try! TubeSDKClient(scheme: "https", host: "peertube.wtf"))
+      self.remoteClient = fallbackClient
+      self.apiClient = fallbackClient
       self.channelPreview = ChannelPreviewFeature.State(
         host: host,
         notificationBell: NotificationBellFeature.State(channelId: nil, isOn: false),
         videoChannel: videoDetails?.channel,
         instance: instance
       )
+      self.apiClient = client
     }
   }
 
@@ -64,6 +98,9 @@ struct VideoChannelFeature {
       description: String?, host: String, followerCount: Int?
     )
     case channelPreview(ChannelPreviewFeature.Action)
+
+    /// Home could not serve this channel; use its own instance from now on.
+    case apiFallbackUsed
 
     // Video list actions
     case loadVideos
@@ -88,17 +125,26 @@ struct VideoChannelFeature {
     Reduce { state, action in
       switch action {
       case .loadChannelFromRow(
-        let channelId, let channelName, let avatarUrl, let bannerUrl, let description, let host):
+        let channelId, let channelName, let avatarUrl, let bannerUrl, let description,
+        let host):
         state.channelName = channelName
 
-        // Fetch full channel details from API to get description
+        // Fetch full channel details through the home instance when possible.
         return .run {
           [
-            client = state.client, channelId = channelId, channelName = channelName,
-            avatarUrl = avatarUrl, bannerUrl = bannerUrl, description = description, host = host
+            preferredClient = state.apiClient, fallbackClient = state.remoteClient,
+            channelId = channelId, channelName = channelName, avatarUrl = avatarUrl,
+            bannerUrl = bannerUrl, description = description, host = host
           ] send in
-          do {
-            let fullChannel = try await client.getChannel(channelIdentifier: channelId)
+          switch await fetchThroughHomeThenRemote(
+            preferred: preferredClient,
+            fallback: fallbackClient,
+            operation: { client in
+              try await client.getChannel(channelIdentifier: channelId)
+            }
+          ) {
+          case .success(let fullChannel, let usedFallback):
+            if usedFallback { await send(.apiFallbackUsed) }
             let banner: String? = fullChannel.banners?.first?.fileUrl
             await send(
               .channelDetailsLoaded(
@@ -110,7 +156,7 @@ struct VideoChannelFeature {
                 host: host,
                 followerCount: fullChannel.followersCount
               ))
-          } catch {
+          case .failure:
             await send(
               .channelDetailsLoaded(
                 channelId: channelId,
@@ -125,7 +171,8 @@ struct VideoChannelFeature {
         }
 
       case .channelDetailsLoaded(
-        let channelId, let channelName, let avatarUrl, let bannerUrl, let description, let host,
+        let channelId, let channelName, let avatarUrl, let bannerUrl, let description,
+        let host,
         let followerCount):
         // Update channel name if we got a better one from API
         if channelName != state.channelName {
@@ -162,6 +209,10 @@ struct VideoChannelFeature {
           await send(.loadVideos)
         }
 
+      case .apiFallbackUsed:
+        state.apiClient = state.remoteClient
+        return .none
+
       case .loadVideos:
         // Determine channel ID from either videoDetails or videoChannel
         let channelId: String
@@ -182,15 +233,25 @@ struct VideoChannelFeature {
         state.videos = []
 
         return .run {
-          [client = state.client, channelId = channelId, pageSize = state.pageSize] send in
-          do {
-            let response = try await client.getVideosPaginated(
-              channelIdentifier: channelId,
-              start: 0,
-              count: pageSize
-            )
+          [
+            preferredClient = state.apiClient, fallbackClient = state.remoteClient,
+            channelId = channelId, pageSize = state.pageSize
+          ] send in
+          switch await fetchThroughHomeThenRemote(
+            preferred: preferredClient,
+            fallback: fallbackClient,
+            operation: { client in
+              try await client.getVideosPaginated(
+                channelIdentifier: channelId,
+                start: 0,
+                count: pageSize
+              )
+            }
+          ) {
+          case .success(let response, let usedFallback):
+            if usedFallback { await send(.apiFallbackUsed) }
             await send(.finishLoadingVideos(response.data, total: response.total))
-          } catch {
+          case .failure:
             await send(.finishLoadingVideos([], total: nil))
           }
         }
@@ -205,7 +266,8 @@ struct VideoChannelFeature {
         }
 
         // Check if we're near the end (last 3 items)
-        let currentIndex = state.videos.firstIndex { $0.uuid?.uuidString == currentItemId } ?? -1
+        let currentIndex =
+          state.videos.firstIndex { $0.uuid?.uuidString == currentItemId } ?? -1
         guard currentIndex >= state.videos.count - 3 else {
           return .none
         }
@@ -228,16 +290,25 @@ struct VideoChannelFeature {
         state.isLoadingVideos = true
 
         return .run {
-          [client = state.client, channelId = channelId, pageSize = state.pageSize, nextPage] send
-          in
-          do {
-            let response = try await client.getVideosPaginated(
-              channelIdentifier: channelId,
-              start: nextPage * pageSize,
-              count: pageSize
-            )
+          [
+            preferredClient = state.apiClient, fallbackClient = state.remoteClient,
+            channelId = channelId, pageSize = state.pageSize, nextPage
+          ] send in
+          switch await fetchThroughHomeThenRemote(
+            preferred: preferredClient,
+            fallback: fallbackClient,
+            operation: { client in
+              try await client.getVideosPaginated(
+                channelIdentifier: channelId,
+                start: nextPage * pageSize,
+                count: pageSize
+              )
+            }
+          ) {
+          case .success(let response, let usedFallback):
+            if usedFallback { await send(.apiFallbackUsed) }
             await send(.finishLoadingVideos(response.data, total: response.total))
-          } catch {
+          case .failure:
             await send(.finishLoadingVideos([], total: nil))
           }
         }
@@ -252,7 +323,8 @@ struct VideoChannelFeature {
           state.videos.append(contentsOf: newVideos)
         }
         let newCards = newVideos.map { video in
-          let thumbnailUrl = video.bestThumbnailUrl(client: state.client, size: .medium)
+          let thumbnailUrl = video.bestThumbnailUrl(
+            client: state.apiClient, size: .medium)
           let cdName = state.videoChannel?.name ?? state.channelName ?? "Channel"
           let caUrl = video.channel?.avatars?.first?.fileUrl
           return VideoCardFeature.State(

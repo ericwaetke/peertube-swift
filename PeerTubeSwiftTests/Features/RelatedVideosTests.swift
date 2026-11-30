@@ -4,6 +4,7 @@
 //
 
 import ComposableArchitecture
+import DependenciesTestSupport
 import Foundation
 import PeerSeekSDK
 import Testing
@@ -148,6 +149,191 @@ extension BaseSuite {
       }
       await store.receive(\.videoDetail.presented.videoLoadFailed) {
         $0.videoDetail?.isNotFound = true
+      }
+    }
+
+    /// Records the arguments passed to the avatar and instance dependencies.
+    private final class MetadataRequestSpy: @unchecked Sendable {
+      private let lock = NSLock()
+      private var avatarCalls: [(handle: String, host: String)] = []
+      private var instanceCalls: [String] = []
+
+      func recordAvatar(handle: String, host: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        avatarCalls.append((handle, host))
+      }
+
+      func recordInstance(host: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        instanceCalls.append(host)
+      }
+
+      var firstAvatarCall: (handle: String, host: String)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return avatarCalls.first
+      }
+
+      var avatarCallCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return avatarCalls.count
+      }
+
+      var firstInstanceHost: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return instanceCalls.first
+      }
+
+      var instanceCallCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return instanceCalls.count
+      }
+    }
+
+    /// PeerSeek recommendations carry no avatar, so a visible card must resolve the
+    /// channel avatar from its own instance and install it in the card's user badge.
+    @Test func loadMetadataIfNeededResolvesAvatarAndInstanceIcon() async {
+      let recommendation = VideoRecommendation.mockData[0]
+      let avatarURL =
+        "https://\(recommendation.instance)/avatars/\(recommendation.channelHandle).jpg"
+      let iconURL = "https://\(recommendation.instance)/config/icon.jpg"
+      let spy = MetadataRequestSpy()
+
+      let store = TestStore(initialState: RelatedVideosFeature.State()) {
+        RelatedVideosFeature()
+      } withDependencies: {
+        try! $0.bootstrapDatabase()
+        $0.channelRecommendations.loadAvatar = { handle, host in
+          spy.recordAvatar(handle: handle, host: host)
+          return avatarURL
+        }
+        $0.peertubeOrchestrator.syncInstanceInfo = { host, _ in
+          spy.recordInstance(host: host)
+          return Instance(host: host, scheme: "https", avatarUrl: iconURL)
+        }
+      }
+      store.exhaustivity = .off
+
+      await store.send(.loadVideos([recommendation]))
+      await store.send(.loadMetadataIfNeeded(id: recommendation.id)).finish()
+
+      // The avatar and instance effects are merged, so their action order is not
+      // deterministic. Record both payloads regardless of which arrives first.
+      var receivedAvatarURL: String?
+      var receivedIconURL: String?
+      for _ in 0..<2 {
+        await store.receive { action in
+          switch action {
+          case .avatarLoaded(_, let url):
+            receivedAvatarURL = url
+            return true
+          case .instanceLoaded(_, let instance):
+            receivedIconURL = instance?.avatarUrl
+            return true
+          default:
+            return false
+          }
+        }
+      }
+
+      #expect(spy.avatarCallCount == 1)
+      #expect(spy.firstAvatarCall?.handle == recommendation.channelHandle)
+      #expect(spy.firstAvatarCall?.host == recommendation.instance)
+      #expect(spy.instanceCallCount == 1)
+      #expect(spy.firstInstanceHost == recommendation.instance)
+      #expect(receivedAvatarURL == avatarURL)
+      #expect(receivedIconURL == iconURL)
+    }
+
+    /// Failed lookups keep the initials/placeholder fallbacks and are not retried
+    /// when a row scrolls back into view.
+    @Test func failedMetadataLookupsKeepFallbacksAndAreNotRetried() async {
+      let recommendation = VideoRecommendation.mockData[0]
+      let spy = MetadataRequestSpy()
+
+      let store = TestStore(initialState: RelatedVideosFeature.State()) {
+        RelatedVideosFeature()
+      } withDependencies: {
+        try! $0.bootstrapDatabase()
+        $0.channelRecommendations.loadAvatar = { handle, host in
+          spy.recordAvatar(handle: handle, host: host)
+          return nil
+        }
+        $0.peertubeOrchestrator.syncInstanceInfo = { host, _ in
+          spy.recordInstance(host: host)
+          throw URLError(.badServerResponse)
+        }
+      }
+      store.exhaustivity = .off
+
+      await store.send(.loadVideos([recommendation]))
+      await store.send(.loadMetadataIfNeeded(id: recommendation.id)).finish()
+
+      var receivedAvatarResult = false
+      var receivedInstanceResult = false
+      for _ in 0..<2 {
+        await store.receive { action in
+          switch action {
+          case .avatarLoaded:
+            receivedAvatarResult = true
+            return true
+          case .instanceLoaded:
+            receivedInstanceResult = true
+            return true
+          default:
+            return false
+          }
+        }
+      }
+
+      // Scrolling back must not trigger a second lookup.
+      await store.send(.loadMetadataIfNeeded(id: recommendation.id)).finish()
+
+      #expect(spy.avatarCallCount == 1)
+      #expect(spy.instanceCallCount == 1)
+      #expect(receivedAvatarResult)
+      #expect(receivedInstanceResult)
+    }
+
+    /// Tapping a related card's channel badge (avatar or name) forwards the
+    /// recommendation's host and channel identity to the app's channel navigation.
+    @Test func tappingRelatedChannelBadgeOpensChannelOnItsInstance() async {
+      let recommendation = VideoRecommendation.mockData[0]
+      let cardID = recommendation.id
+
+      let store = TestStore(
+        initialState: VideoDetailsFeature.State(
+          host: "home.example", videoId: "current-video", channelId: nil)
+      ) {
+        VideoDetailsFeature()
+      }
+      store.exhaustivity = .off
+
+      await store.send(.relatedVideos(.loadVideos([recommendation])))
+      await store.send(
+        .relatedVideos(.cards(.element(id: cardID, action: .userBadge(.openChannel))))
+      )
+
+      await store.receive { action in
+        guard
+          case .relatedVideos(
+            .cards(.element(id: cardID, action: .delegate(.openChannel)))) = action
+        else { return false }
+        return true
+      }
+      await store.receive { action in
+        guard case .delegate(.navigateToChannel(let host, let channel)) = action,
+          host == recommendation.instance,
+          channel.name == recommendation.channelHandle,
+          channel.host == recommendation.instance,
+          channel.displayName == recommendation.channel
+        else { return false }
+        return true
       }
     }
   }

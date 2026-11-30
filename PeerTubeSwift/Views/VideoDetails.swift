@@ -294,6 +294,26 @@ struct VideoDetailsFeature {
               videoId: videoId,
               channelId: card.channelId
             )))
+      case .relatedVideos(.cards(.element(id: let id, action: .delegate(.openChannel)))):
+        guard let card = state.relatedVideos.cards[id: id] else { return .none }
+
+        let handle = card.channelId?
+          .split(separator: "@", maxSplits: 1)
+          .first
+          .map(String.init)
+        guard let handle, !handle.isEmpty else { return .none }
+
+        let host = card.instanceDisplayHost
+        let channel = TubeSDK.VideoChannel(
+          name: handle,
+          avatars: card.channelAvatarUrl.map { [ActorImage(fileUrl: $0)] },
+          host: host,
+          displayName: card.channelDisplayName
+        )
+
+        state.pauseTrigger += 1
+        return .send(.delegate(.navigateToChannel(host: host, channel: channel)))
+
       case .relatedVideos(_):
         return .none
       }
