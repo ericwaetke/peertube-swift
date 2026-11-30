@@ -30,7 +30,7 @@ enum CachedFeedType: String, Equatable, Hashable {
       self = .subscriptions
     case .continueWatching:
       self = .continueWatching
-    case .search, .category:
+    case .search, .category, .watchHistory:
       self = .exploreNewest  // Don't cache search results
 
     }

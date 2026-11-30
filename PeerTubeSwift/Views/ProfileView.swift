@@ -234,21 +234,21 @@ struct ProfileTabView: View {
       }
 
       // TODO: Add this section lol
-//      Section {
-//
-//      } header: {
-//        HStack {
-//          Text("Playlists")
-//            .font(
-//              CustomFont.inclusiveSansSemiBold.swiftUIFont(size: 13, relativeTo: .footnote)
-//            )
-//            .textCase(.uppercase)
-//            .foregroundStyle(Color("Label/Secondary"))
-//          Spacer()
-//          Button("Show All") {}
-//        }
-//      }
-//    }
+      //      Section {
+      //
+      //      } header: {
+      //        HStack {
+      //          Text("Playlists")
+      //            .font(
+      //              CustomFont.inclusiveSansSemiBold.swiftUIFont(size: 13, relativeTo: .footnote)
+      //            )
+      //            .textCase(.uppercase)
+      //            .foregroundStyle(Color("Label/Secondary"))
+      //          Spacer()
+      //          Button("Show All") {}
+      //        }
+      //      }
+    }
     .navigationTitle("Your Profile")
     .task {
       self.store.send(.onAppear)

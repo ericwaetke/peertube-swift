@@ -13,8 +13,8 @@ import TubeSDK
 
 @Reducer
 enum ProfileTabPath {
-  //  case channelDetails(VideoChannelFeature)
-  //  case feed(FeedFeature)
+  case channelDetails(VideoChannelFeature)
+  case feed(FeedFeature)
   case settings(SettingsFeature)
 }
 extension ProfileTabPath.State: Equatable {}
@@ -43,6 +43,9 @@ struct ProfileTabFeature {
       case .profileTabView(.accountButtonTapped):
         state.path.append(.settings(SettingsFeature.State()))
         return .none
+      case .profileTabView(.showAllWatchHistoryButtonTapped):
+        state.path.append(.feed(FeedFeature.State(feedType: .watchHistory)))
+        return .none
       case .profileTabView:
         return .none
       case .path(_):
@@ -62,10 +65,10 @@ struct ProfileTab: View {
       switch store.case {
       case .settings(let store):
         SettingsView(store: store)
-      //      case .channelDetails(_):
-      //        <#code#>
-      //      case .feed(_):
-      //        <#code#>
+      case .channelDetails(let store):
+        VideoChannelView(store: store)
+      case .feed(let store):
+        Feed(store: store)
       }
     }
   }
@@ -75,6 +78,7 @@ struct ProfileTab: View {
   let _ = prepareDependencies {
     try! $0.bootstrapDatabase()
     try! $0.defaultDatabase.seed()
+    try! $0.defaultDatabase.seedWatchHistory()
   }
 
   ProfileTab(

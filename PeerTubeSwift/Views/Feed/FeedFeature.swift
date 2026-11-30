@@ -30,10 +30,11 @@ enum FeedFilter: Equatable, Hashable {
   case search(String)
   case continueWatching
   case category(String)
+  case watchHistory
 
   var videoCardVariant: VideoCardVariant {
     switch self {
-    case .search, .category:
+    case .search, .category, .watchHistory:
       .small
     default:
       .large
@@ -52,6 +53,8 @@ enum FeedFilter: Equatable, Hashable {
       "“\(string)”"
     case .continueWatching:
       "Continue Watching"
+    case .watchHistory:
+      "Watch History"
     case .category(let string):
       string
     }
@@ -62,6 +65,8 @@ enum FeedFilter: Equatable, Hashable {
 
 @Reducer
 struct FeedFeature {
+  enum CancelID { case watchHistory }
+
   @ObservableState
   struct State: Equatable {
     let feedType: FeedFilter
@@ -107,6 +112,7 @@ struct FeedFeature {
     case loadVideosBySearch(String)
     case loadVideosByCategory(PeerSeekSDK.Category)
     case loadContinueWatching
+    case loadWatchHistory
 
     case loadingFailed(String)
     case setLoading(Bool)
@@ -117,6 +123,7 @@ struct FeedFeature {
   @Dependency(\.tubeSDK) var tubeSDK
   @Dependency(\.peertubeOrchestrator) var peertubeOrchestrator
   @Dependency(\.peerSeekClient) var peerSeekClient
+  @Dependency(\.watchHistoryClient) var watchHistoryClient
 
   func fetchLocalVideos(for feedType: FeedFilter) async -> [VideoRow]? {
     return await withErrorReporting {
@@ -163,6 +170,8 @@ struct FeedFeature {
           // Query local DB for videos with watch progress
           // Filter: watched > 1 minute AND remaining > 3 minutes
           return try Self.fetchAllVideosWithProgress(db: db)
+        case .watchHistory:
+          return []
         }
       }
     }
@@ -307,6 +316,18 @@ struct FeedFeature {
 
       case .continueWatching:
         return .none
+
+      case .loadWatchHistory:
+        return .run { [client = state.$client] send in
+          await send(.setLoading(true))
+          let rows = try await watchHistoryClient.load(
+            client: client.wrappedValue
+          )
+          await send(.finishLoading(rows))
+        } catch: { error, send in
+          await send(.loadingFailed(error.localizedDescription))
+        }
+        .cancellable(id: CancelID.watchHistory, cancelInFlight: true)
       }
     }
     .forEach(\.videoCards, action: \.videoCards) {
@@ -334,6 +355,8 @@ struct FeedFeature {
       return .send(.setLoading(false))
     case .continueWatching:
       return .send(.loadContinueWatching)
+    case .watchHistory:
+      return .send(.loadWatchHistory)
     }
   }
 
@@ -624,7 +647,7 @@ struct FeedFeature {
     }
     state.isLoadingVideos = false
     state.hasLoadedAtLeastOnce = true
-    state.hasMoreVideos = rows.count > 0
+    state.hasMoreVideos = state.feedType == .watchHistory ? false : rows.count > 0
     return .none
   }
 
