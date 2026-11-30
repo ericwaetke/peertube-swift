@@ -57,6 +57,8 @@ struct ProfileTabViewFeature {
     @CasePathable enum Delegate {
       case didLogin
       case didLogout
+      case videoTapped(row: VideoRow)
+      case channelTapped(row: VideoRow)
     }
   }
 
@@ -145,6 +147,12 @@ struct ProfileTabViewFeature {
         return .run { [dismiss] _ in
           await dismiss()
         }
+
+      case .watchHistory(.delegate(.videoTapped(let row))):
+        return .send(.delegate(.videoTapped(row: row)))
+
+      case .watchHistory(.delegate(.channelTapped(let row))):
+        return .send(.delegate(.channelTapped(row: row)))
 
       case .watchHistory:
         return .none

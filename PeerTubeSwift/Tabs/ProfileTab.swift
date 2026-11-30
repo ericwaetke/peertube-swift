@@ -30,7 +30,6 @@ struct ProfileTabFeature {
   enum Action {
     case path(StackAction<ProfileTabPath.State, ProfileTabPath.Action>)
     case profileTabView(ProfileTabViewFeature.Action)
-
   }
 
   var body: some ReducerOf<Self> {
@@ -46,6 +45,35 @@ struct ProfileTabFeature {
       case .profileTabView(.showAllWatchHistoryButtonTapped):
         state.path.append(.feed(FeedFeature.State(feedType: .watchHistory)))
         return .none
+      case .path(.element(id: _, action: .feed(.channelTapped(let row)))),
+        .profileTabView(.delegate(.channelTapped(let row))):
+        guard let channel = row.channel, let instance = row.instance else { return .none }
+
+        state.path.append(
+          .channelDetails(
+            FeedNavigationFeature.channelState(
+              host: instance.host,
+              instance: instance,
+              channelName: channel.name
+            )
+          )
+        )
+        let id = state.path.ids.last!
+
+        return .send(
+          .path(
+            .element(
+              id: id,
+              action: .channelDetails(
+                FeedNavigationFeature.loadChannelFromRow(
+                  channelId: channel.id, channelName: channel.name, avatarUrl: channel.avatarUrl,
+                  bannerUrl: channel.bannerUrl, description: channel.description,
+                  host: instance.host)
+              )
+            )
+          )
+        )
+
       case .profileTabView:
         return .none
       case .path(_):

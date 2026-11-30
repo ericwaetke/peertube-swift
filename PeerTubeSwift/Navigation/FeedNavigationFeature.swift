@@ -6,10 +6,6 @@
 import ComposableArchitecture
 import TubeSDK
 
-// MARK: - Feed Navigation Feature
-
-/// Shared navigation reducer for feed tabs.
-/// Handles video and channel navigation with consistent behavior.
 @Reducer
 struct FeedNavigationFeature {
   @Reducer
@@ -42,7 +38,6 @@ struct FeedNavigationFeature {
     .forEach(\.path, action: \.path)
   }
 
-  /// Helper to navigate to a channel with proper state management
   static func navigateToChannel(
     _ path: inout StackState<Path.State>,
     host: String,
@@ -83,7 +78,6 @@ struct FeedNavigationFeature {
     }
   }
 
-  /// Navigate to channel from a VideoRow
   static func navigateToChannelFromRow(
     _ path: inout StackState<Path.State>,
     row: VideoRow
@@ -120,7 +114,29 @@ struct FeedNavigationFeature {
           )))
     }
   }
+}
 
+extension FeedNavigationFeature {
+  static func channelState(
+    host: String, instance: Instance?, channelName: String
+  ) -> VideoChannelFeature.State {
+    var state = VideoChannelFeature.State(host: host, instance: instance)
+    state.channelName = channelName
+    return state
+  }
+
+  static func loadChannelFromRow(
+    channelId: String,
+    channelName: String,
+    avatarUrl: String?,
+    bannerUrl: String?,
+    description: String?,
+    host: String
+  ) -> VideoChannelFeature.Action {
+    .loadChannelFromRow(
+      channelId: channelId, channelName: channelName, avatarUrl: avatarUrl, bannerUrl: bannerUrl,
+      description: description, host: host)
+  }
 }
 
 extension FeedNavigationFeature.Path.State: Equatable {}

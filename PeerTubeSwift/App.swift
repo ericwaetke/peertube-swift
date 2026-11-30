@@ -250,6 +250,25 @@ struct AppFeature {
         return .none
       case .searchTab:
         return .none
+
+      case .profileTab(.path(.element(id: _, action: .feed(.videoTapped(let row))))):
+        return openVideo(row, in: &state)
+
+      case .profileTab(
+        .path(
+          .element(
+            id: _,
+            action: .channelDetails(
+              .delegate(.navigateToVideo(host: let host, videoId: let videoId))
+            )
+          )
+        )
+      ):
+        return openVideo(host: host, videoId: videoId, in: &state)
+
+      case .profileTab(.profileTabView(.delegate(.videoTapped(let row)))):
+        return openVideo(row, in: &state)
+
       case .profileTab:
         return .none
 
@@ -370,7 +389,23 @@ struct AppFeature {
     case .search:
       return open(&state.searchTab.navigation.path).map { .searchTab(.navigation($0)) }
     case .profile:
-      return .none
+      state.profileTab.path.append(
+        .channelDetails(
+          FeedNavigationFeature.channelState(
+            host: host, instance: Instance(host: host, scheme: "https"),
+            channelName: channelName)))
+      let pathID = state.profileTab.path.ids.last!
+      return .send(
+        .profileTab(
+          .path(
+            .element(
+              id: pathID,
+              action: .channelDetails(
+                FeedNavigationFeature.loadChannelFromRow(
+                  channelId: channelIdentifier, channelName: channelName,
+                  avatarUrl: channel.avatars?.first?.fileUrl,
+                  bannerUrl: channel.banners?.first?.fileUrl,
+                  description: channel.description, host: host))))))
     }
   }
 }
