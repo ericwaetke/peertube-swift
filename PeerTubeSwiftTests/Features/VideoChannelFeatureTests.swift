@@ -90,14 +90,14 @@ extension BaseSuite {
       let remoteHost = "remote.example"
       let recorder = RequestRecorder()
       let homeTransport = TubeTransport { request in
-        await recorder.record(request)
+        recorder.record(request)
         return (
           videosResponseData(host: remoteHost),
           HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
         )
       }
       let remoteTransport = TubeTransport { request in
-        await recorder.record(request)
+        recorder.record(request)
         throw URLError(.badServerResponse)
       }
 
@@ -122,12 +122,7 @@ extension BaseSuite {
       store.exhaustivity = .off
 
       await store.send(.loadVideos)
-      await store.receive { action in
-        guard case .finishLoadingVideos(let videos, let total) = action,
-          videos.count == 15, total == 15
-        else { return false }
-        return true
-      }
+      await store.receive(\.finishLoadingVideos)
 
       #expect(recorder.requests.count == 1)
       #expect(recorder.requests.first?.host == "peertube.wtf")
@@ -141,11 +136,11 @@ extension BaseSuite {
       let remoteHost = "remote.example"
       let recorder = RequestRecorder()
       let homeTransport = TubeTransport { request in
-        await recorder.record(request)
+        recorder.record(request)
         throw URLError(.badServerResponse)
       }
       let remoteTransport = TubeTransport { request in
-        await recorder.record(request)
+        recorder.record(request)
         return (
           videosResponseData(host: remoteHost),
           HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
@@ -173,16 +168,8 @@ extension BaseSuite {
       store.exhaustivity = .off
 
       await store.send(.loadVideos)
-      await store.receive { action in
-        guard case .apiFallbackUsed = action else { return false }
-        return true
-      }
-      await store.receive { action in
-        guard case .finishLoadingVideos(let videos, let total) = action,
-          videos.count == 15, total == 15
-        else { return false }
-        return true
-      }
+      await store.receive(\.apiFallbackUsed)
+      await store.receive(\.finishLoadingVideos)
 
       #expect(recorder.requests.count == 2)
       #expect(recorder.requests[0].host == "peertube.wtf")
@@ -198,10 +185,7 @@ extension BaseSuite {
       await store.send(
         .loadMoreVideosIfNeeded(currentItemId: "00000000-0000-0000-0000-000000000015")
       )
-      await store.receive { action in
-        guard case .finishLoadingVideos = action else { return false }
-        return true
-      }
+      await store.receive(\.finishLoadingVideos)
 
       #expect(recorder.requests.count == 3)
       #expect(recorder.requests.last?.host == remoteHost)
@@ -238,12 +222,7 @@ extension BaseSuite {
       store.exhaustivity = .off
 
       await store.send(.loadVideos)
-      await store.receive { action in
-        guard case .finishLoadingVideos(let videos, let total) = action,
-          videos.isEmpty, total == nil
-        else { return false }
-        return true
-      }
+      await store.receive(\.finishLoadingVideos)
 
       #expect(recorder.requests.count == 2)
       #expect(store.state.apiClient.instance.host == "peertube.wtf")

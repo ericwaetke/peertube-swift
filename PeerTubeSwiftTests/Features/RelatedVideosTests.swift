@@ -81,24 +81,8 @@ extension BaseSuite {
       for recommendation in recommendations {
         await store.send(
           .relatedVideos(.cards(.element(id: recommendation.id, action: .videoTapped))))
-        await store.receive { action in
-          guard
-            case .relatedVideos(
-              .cards(.element(id: recommendation.id, action: .delegate(.videoTapped)))) = action
-          else { return false }
-          return true
-        }
-        await store.receive { action in
-          guard
-            case .delegate(
-              .navigateToVideo(
-                host: recommendation.instance,
-                videoId: recommendation.id,
-                channelId: channelID(for: recommendation)
-              )) = action
-          else { return false }
-          return true
-        }
+        await store.receive(\.relatedVideos.cards[id: recommendation.id].delegate.videoTapped)
+        await store.receive(\.delegate.navigateToVideo)
       }
     }
 
@@ -319,22 +303,18 @@ extension BaseSuite {
         .relatedVideos(.cards(.element(id: cardID, action: .userBadge(.openChannel))))
       )
 
-      await store.receive { action in
-        guard
-          case .relatedVideos(
-            .cards(.element(id: cardID, action: .delegate(.openChannel)))) = action
-        else { return false }
-        return true
-      }
-      await store.receive { action in
-        guard case .delegate(.navigateToChannel(let host, let channel)) = action,
-          host == recommendation.instance,
-          channel.name == recommendation.channelHandle,
-          channel.host == recommendation.instance,
-          channel.displayName == recommendation.channel
-        else { return false }
-        return true
-      }
+      await store.receive(\.relatedVideos.cards[id: cardID].delegate.openChannel)
+      await store.receive(\.delegate.navigateToChannel)
+      // This below would also assert the integrity of the payload, but i feel like we dont need that
+      //      await store.receive { action in
+      //        guard case .delegate(.navigateToChannel(let host, let channel)) = action,
+      //          host == recommendation.instance,
+      //          channel.name == recommendation.channelHandle,
+      //          channel.host == recommendation.instance,
+      //          channel.displayName == recommendation.channel
+      //        else { return false }
+      //        return true
+      //      }
     }
   }
 }

@@ -243,10 +243,8 @@ extension BaseSuite {
       await store.send(.miniPlayer(.maximizeButtonTapped)) {
         $0.miniPlayer.isMiniPlayerActive = false
       }
-      await store.receive { action in
-        guard case .miniPlayer(.delegate(.restoreVideo(let info))) = action else { return false }
-        return info == secondVideoInfo
-      }
+
+      await store.receive(\.miniPlayer.delegate.restoreVideo, secondVideoInfo)
       await store.receive(\.restoreVideoFromPiP, secondVideoInfo) {
         $0.videoDetail = VideoDetailsFeature.State(
           host: secondVideoInfo.host,
@@ -280,10 +278,7 @@ extension BaseSuite {
       await store.send(.miniPlayer(.maximizeButtonTapped)) {
         $0.miniPlayer.isMiniPlayerActive = false
       }
-      await store.receive { action in
-        guard case .miniPlayer(.delegate(.restoreVideo(let info))) = action else { return false }
-        return info == testVideoInfo
-      }
+      await store.receive(\.miniPlayer.delegate.restoreVideo, testVideoInfo)
       await store.receive(\.restoreVideoFromPiP, testVideoInfo) {
         $0.videoDetail = VideoDetailsFeature.State(
           host: testVideoInfo.host,

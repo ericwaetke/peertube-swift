@@ -534,13 +534,9 @@ struct AppOnboardingTests {
     await store.send(.onboarding(.presented(.skipButtonTapped))) {
       $0.$hadOnboarding.withLock { $0 = true }
     }
-    await store.receive(
-      { action in
-        guard case .onboarding(.dismiss) = action else { return false }
-        return true
-      },
-      assert: { $0.onboarding = nil }
-    )
+    await store.receive(\.onboarding.dismiss) {
+      $0.onboarding = nil
+    }
   }
 }
 

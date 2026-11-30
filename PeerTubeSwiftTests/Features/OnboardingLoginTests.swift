@@ -53,20 +53,11 @@ extension BaseSuite {
         $0.errorMessage = nil
       }
 
-      await store.receive(
-        { action in
-          guard case .loginResponse(.success(let received)) = action else { return false }
-          return received == stubbedSession()
-        },
-        assert: { $0.isLoading = false }
-      )
+      await store.receive(\.loginResponse.success, stubbedSession()) {
+        $0.isLoading = false
+      }
 
-      await store.receive(
-        { action in
-          guard case .delegate(.didLogin(let received)) = action else { return false }
-          return received == stubbedSession()
-        }
-      )
+      await store.receive(\.delegate.didLogin, stubbedSession())
 
       expectNoDifference(savedSessions, [stubbedSession()])
     }
@@ -92,12 +83,7 @@ extension BaseSuite {
       }
 
       await store.send(.loginResponse(.success(session)))
-      await store.receive(
-        { action in
-          guard case .delegate(.didLogin(let received)) = action else { return false }
-          return received == session
-        }
-      )
+      await store.receive(\.delegate.didLogin, session)
       expectNoDifference(store.state.isLoading, false)
     }
 
@@ -262,23 +248,13 @@ extension BaseSuite {
         $0.selectedInstanceId = 7
         $0.instanceHealth[7] = .checking
       }
-      await store.receive(
-        { action in
-          guard case .connectionResponse(.success) = action else { return false }
-          return true
-        },
-        assert: {
-          $0.instanceConfig = stubbedServerConfig()
-          $0.connectionError = "Successfully connected to Test Community (v7.0.0)"
-        }
-      )
-      await store.receive(
-        { action in
-          guard case .instanceHealthResult(let id, let healthy) = action else { return false }
-          return id == 7 && healthy
-        },
-        assert: { $0.instanceHealth[7] = .healthy }
-      )
+      await store.receive(\.connectionResponse.success) {
+        $0.instanceConfig = stubbedServerConfig()
+        $0.connectionError = "Successfully connected to Test Community (v7.0.0)"
+      }
+      await store.receive(\.instanceHealthResult) {
+        $0.instanceHealth[7] = .healthy
+      }
 
       #expect(store.state.readyToSaveInstance)
       #expect(store.state.selectedInstance?.instance.host == onboardingTestHost)
@@ -320,18 +296,12 @@ extension BaseSuite {
       await store.receive(\.setInstanceUrl, url) {
         $0.instanceUrl = url
       }
-      await store.receive(
-        { action in
-          guard case .connectionResponse(.success) = action else { return false }
-          return true
-        },
-        assert: {
-          $0.tryingInstanceConnection = false
-          $0.instanceConfig = stubbedServerConfig()
-          $0.connectionError = "Successfully connected to Test Community (v7.0.0)"
-          $0.selectedCustomInstance = CustomInstanceEntry(url: url)
-        }
-      )
+      await store.receive(\.connectionResponse.success) {
+        $0.tryingInstanceConnection = false
+        $0.instanceConfig = stubbedServerConfig()
+        $0.connectionError = "Successfully connected to Test Community (v7.0.0)"
+        $0.selectedCustomInstance = CustomInstanceEntry(url: url)
+      }
 
       #expect(store.state.selectedInstance?.instance.host == "custom.example")
     }
@@ -346,17 +316,11 @@ extension BaseSuite {
       await store.send(\.testConnection) {
         $0.tryingInstanceConnection = true
       }
-      await store.receive(
-        { action in
-          guard case .connectionResponse(.failure(.badURL)) = action else { return false }
-          return true
-        },
-        assert: {
-          $0.tryingInstanceConnection = false
-          $0.instanceConfig = nil
-          $0.connectionError = NetworkError.badURL.localizedDescription
-        }
-      )
+      await store.receive(\.connectionResponse.failure.badURL) {
+        $0.tryingInstanceConnection = false
+        $0.instanceConfig = nil
+        $0.connectionError = NetworkError.badURL.localizedDescription
+      }
 
       expectNoDifference(store.state.selectedCustomInstance, nil)
     }

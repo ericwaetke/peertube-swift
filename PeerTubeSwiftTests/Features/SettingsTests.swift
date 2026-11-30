@@ -81,7 +81,6 @@ struct SettingsTests {
 
     await store.receive(\.login.loginResponse.success) {
       $0.login?.isLoading = false
-
     }
 
     await store.receive(\.login.delegate.didLogin, stubbedSession()) {

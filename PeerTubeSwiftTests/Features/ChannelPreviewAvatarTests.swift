@@ -70,10 +70,7 @@ extension BaseSuite {
       }
 
       await store.send(.loadAvatarIfNeeded) { $0.isLoadingAvatar = true }
-      await store.receive({ action in
-        guard case .avatarLoaded(let url) = action else { return false }
-        return url == avatarURL
-      }) { state in
+      await store.receive(\.avatarLoaded, avatarURL) { state in
         state.isLoadingAvatar = false
         state.videoChannel?.avatars = [ActorImage(fileUrl: avatarURL)]
         state.userBadge = UserBadgeFeature.State(
@@ -124,10 +121,9 @@ extension BaseSuite {
       }
 
       await store.send(.loadAvatarIfNeeded) { $0.isLoadingAvatar = true }
-      await store.receive({ action in
-        guard case .avatarLoaded(let url) = action else { return false }
-        return url == nil
-      }) { $0.isLoadingAvatar = false }
+      await store.receive(\.avatarLoaded, nil) {
+        $0.isLoadingAvatar = false
+      }
 
       #expect(store.state.videoChannel?.avatars?.first?.fileUrl == nil)
       #expect(store.state.userBadge.avatarUrl == nil)
