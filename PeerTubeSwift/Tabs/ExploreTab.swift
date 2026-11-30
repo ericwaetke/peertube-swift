@@ -11,13 +11,14 @@ import SQLiteData
 import SwiftUI
 import TubeSDK
 
-extension View {
-  @ViewBuilder
-  func minimizedSearch() -> some View {
-    if #available(iOS 26.0, *) {
-      searchToolbarBehavior(.minimize)
-    } else {
-      self
+enum ExploreFeedSelection: String, Equatable, Hashable {
+  case newest
+  case recommended
+
+  var feedFilter: FeedFilter {
+    switch self {
+    case .newest: .exploreNewest
+    case .recommended: .recommended
     }
   }
 }
@@ -26,7 +27,11 @@ extension View {
 struct ExploreTabFeature {
   @ObservableState
   struct State: Equatable {
+    var selectedFeed = ExploreFeedSelection.recommended
+
     var navigation = FeedNavigationFeature.State()
+    var recommendedFeed = FeedFeature.State(feedType: .recommended)
+    var newestFeed = FeedFeature.State(feedType: .exploreNewest)
 
     var searchText = String()
     var isSearchActive = false
@@ -37,10 +42,9 @@ struct ExploreTabFeature {
   enum Action {
     case navigation(FeedNavigationFeature.Action)
 
-    case setSearch(String)
-    case startSearch
-    case activateSearch
-    case setSearchActive(Bool)
+    case setSelectedFeed(ExploreFeedSelection)
+    case recommendedFeed(FeedFeature.Action)
+    case newestFeed(FeedFeature.Action)
 
     case delegate(Delegate)
 
@@ -52,6 +56,12 @@ struct ExploreTabFeature {
   var body: some ReducerOf<Self> {
     Scope(state: \.navigation, action: \.navigation) {
       FeedNavigationFeature()
+    }
+    Scope(state: \.recommendedFeed, action: \.recommendedFeed) {
+      FeedFeature()
+    }
+    Scope(state: \.newestFeed, action: \.newestFeed) {
+      FeedFeature()
     }
     Reduce { state, action in
       switch action {
@@ -66,35 +76,25 @@ struct ExploreTabFeature {
           return .none
         }
 
+      case .setSelectedFeed(let selection):
+        withAnimation {
+          state.selectedFeed = selection
+        }
+        return .none
+
+      case .recommendedFeed(.channelTapped(let row)),
+        .newestFeed(.channelTapped(let row)):
+        return FeedNavigationFeature.navigateToChannelFromRow(&state.navigation.path, row: row)
+          .map { (action: FeedNavigationFeature.Action) -> ExploreTabFeature.Action in
+            .navigation(action)
+          }
+
+      case .recommendedFeed:
+        return .none
+      case .newestFeed:
+        return .none
+
       case .delegate:
-        return .none
-
-      case .setSearch(let text):
-        state.searchText = text
-        return .none
-
-      case .startSearch:
-        guard !state.searchText.isEmpty else { return .none }
-        state.navigation.path.append(.feed(FeedFeature.State(feedType: .search(state.searchText))))
-        return .send(
-          .navigation(
-            .path(
-              .element(
-                id: state.navigation.path.ids.last!,
-                action: .feed(
-                  .loadVideosBySearch(state.searchText)
-                )
-              )
-            )
-          )
-        )
-
-      case .activateSearch:
-        state.isSearchActive = true
-        return .none
-
-      case .setSearchActive(let active):
-        state.isSearchActive = active
         return .none
       }
     }
@@ -112,40 +112,23 @@ struct ExploreTab: View {
 
   @ViewBuilder
   private var contentView: some View {
-    Form {
-      if store.session != nil {
-        // Only show Continue Watching for logged-in users
-        NavigationLink(
-          "Continue Watching",
-          state: FeedNavigationFeature.Path.State.feed(
-            FeedFeature.State(feedType: .continueWatching))
-        )
+    Group {
+      switch store.selectedFeed {
+      case .newest:
+        Feed(store: store.scope(\.newestFeed, action: \.newestFeed))
+      case .recommended:
+        Feed(store: store.scope(\.recommendedFeed, action: \.recommendedFeed))
       }
-      NavigationLink(
-        "Newest",
-        state: FeedNavigationFeature.Path.State.feed(FeedFeature.State(feedType: .exploreNewest))
-      )
-      NavigationLink(
-        "Recommended",
-        state: FeedNavigationFeature.Path.State.feed(FeedFeature.State(feedType: .recommended))
-      )
     }
     .navigationTitle("Explore")
-    .searchable(
-      text: $store.searchText.sending(\.setSearch),
-      isPresented: $store.isSearchActive.sending(\.setSearchActive)
-    )
-    .onSubmit(of: .search) {
-      self.store.send(.startSearch)
-    }
-    .minimizedSearch()
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
-        FeedSettingsMenu(
-          searchText: $store.searchText.sending(\.setSearch),
-          session: store.session,
-          onOpenSettings: { store.send(.delegate(.openSettings)) }
-        )
+        Picker("Feed", selection: $store.selectedFeed.sending(\.setSelectedFeed)) {
+          Text("Newest").tag(ExploreFeedSelection.newest)
+          Text("Recommended").tag(ExploreFeedSelection.recommended)
+        }
+        .pickerStyle(.menu)
+        .tint(Color.primary)
       }
     }
   }

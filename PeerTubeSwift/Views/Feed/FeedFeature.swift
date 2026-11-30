@@ -44,9 +44,9 @@ enum FeedFilter: Equatable, Hashable {
   var navigationTitle: String {
     switch self {
     case .exploreNewest:
-      "Newest Videos"
+      "Explore"
     case .recommended:
-      "Recommendations"
+      "Explore"
     case .subscriptions:
       "Subscriptions"
     case .search(let string):
@@ -360,6 +360,18 @@ struct FeedFeature {
     }
   }
 
+  private func videoSort(for feedType: FeedFilter, client: TubeSDKClient?) -> TubeSDK.VideoSort? {
+    switch feedType {
+    case .exploreNewest:
+      return TubeSDK.VideoSort(key: .publishedAt, direction: .descending)
+    case .recommended:
+      let key: TubeSDK.VideoSortKey = client?.currentToken != nil ? .best : .hot
+      return TubeSDK.VideoSort(key: key, direction: .descending)
+    default:
+      return nil
+    }
+  }
+
   private func fetchInitialVideos(_ state: State) -> Effect<Action> {
     return .run { [sharedClient = state.$client, feedType = state.feedType] send in
       print("loadInitialVideo")
@@ -373,30 +385,16 @@ struct FeedFeature {
       }
 
       // Determine sort based on feed type
-      let sort: TubeSDK.VideoSort?
-      switch feedType {
-      case .recommended:
-        // Use -best for logged in users, -hot for not logged in
-        if let client = client {
-          if client.currentToken != nil {
-            sort = TubeSDK.VideoSort(
-              key: TubeSDK.VideoSortKey.best, direction: TubeSDK.SortDirection.descending)
-          } else {
-            sort = TubeSDK.VideoSort(
-              key: TubeSDK.VideoSortKey.hot, direction: TubeSDK.SortDirection.descending)
-          }
-        } else {
-          // TODO: Implement Peerseek
-        }
-
-      default:
-        sort = nil
-      }
+      let sort = self.videoSort(for: feedType, client: client)
 
       if let client = client {
         // Load first 4 videos with pagination
         let peertubeVideos: [TubeSDK.Video]
-        peertubeVideos = try await client.getVideos(count: 15, start: 0)
+        if let sort = sort {
+          peertubeVideos = try await client.getVideos(sort: sort, count: 15, start: 0)
+        } else {
+          peertubeVideos = try await client.getVideos(count: 15, start: 0)
+        }
         let assembledVideos = try peertubeVideos.map { video in
           try AssembledVideo(tubeVideo: video, client: client)
         }
@@ -658,25 +656,8 @@ struct FeedFeature {
       if let client = sharedClient.wrappedValue {
         await send(.setLoadingMore(true))
 
-        // Determine sort based on feed type
-        let sort: TubeSDK.VideoSort?
+        let sort = self.videoSort(for: feedType, client: client)
 
-        switch feedType {
-        case .recommended:
-
-          if client.currentToken != nil {
-            sort = TubeSDK.VideoSort(
-              key: TubeSDK.VideoSortKey.best, direction: TubeSDK.SortDirection.descending)
-          } else {
-            sort = TubeSDK.VideoSort(
-              key: TubeSDK.VideoSortKey.hot, direction: TubeSDK.SortDirection.descending)
-          }
-
-        default:
-          sort = nil
-        }
-
-        // Load 15 more videos with current offset
         let peertubeVideos: [TubeSDK.Video]
         if let sort = sort {
           peertubeVideos = try await client.getVideos(sort: sort, count: 15, start: offset)

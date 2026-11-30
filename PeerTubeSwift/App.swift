@@ -188,6 +188,10 @@ struct AppFeature {
         .navigation(.path(.element(id: _, action: .feed(.videoTapped(row: let row)))))):
         return openVideo(row, in: &state)
 
+      case .exploreTab(.recommendedFeed(.videoTapped(let row))),
+        .exploreTab(.newestFeed(.videoTapped(let row))):
+        return openVideo(row, in: &state)
+
       case .exploreTab(
         .navigation(
           .path(
