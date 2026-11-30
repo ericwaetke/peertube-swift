@@ -8,12 +8,13 @@
 import ComposableArchitecture
 import Foundation
 import Testing
+import TubeSDK
 
 @testable import PeerTubeSwift
 
 @MainActor
 struct SettingsTests {
-  @Test func loginClosesOnSuccessfulLogin() async {
+  @Test func openLogin() async {
     var savedSessions: [UserSession] = []
 
     let store = TestStore(
@@ -27,10 +28,6 @@ struct SettingsTests {
         deleteSession: {}
       )
     }
-
-    //    var state = LoginFeature.State()
-    //    state.username = "alice"
-    //    state.password = "secret"
 
     await store.send(\.loginButtonTapped) { state in
       state.login = LoginFeature.State()
@@ -52,5 +49,57 @@ struct SettingsTests {
     //    )
     //
     //    expectNoDifference(savedSessions, [stubbedSession()])
+  }
+
+  @Test func closeOnSuccessfulLogin() async {
+    installOnboardingStubProtocol()
+
+    var savedSessions: [UserSession] = []
+    var state = LoginFeature.State()
+    state.username = "alice"
+    state.password = "secret"
+
+    let store = TestStore(
+      initialState: ProfileTabViewFeature.State(
+        login: state
+      )
+    ) {
+      ProfileTabViewFeature()
+    } withDependencies: {
+      $0.urlSession = URLSession(configuration: .ephemeral)
+      $0.authClient = AuthClient(
+        getSession: { nil },
+        saveSession: { savedSessions.append($0) },
+        deleteSession: {}
+      )
+    }
+
+    await store.send(\.login.loginButtonTapped) {
+      $0.login?.errorMessage = nil
+      $0.login?.isLoading = true
+    }
+
+    await store.receive(\.login.loginResponse.success) {
+      $0.login?.isLoading = false
+
+    }
+
+    await store.receive(\.login.delegate.didLogin, stubbedSession()) {
+      $0.$session.withLock { $0 = stubbedSession() }
+      state.$client.withLock {
+        $0 = try! TubeSDKClient(
+          scheme: "https", host: onboardingTestHost, token: stubbedToken()
+        )
+      }
+      $0.login = nil
+    }
+    await store.receive(\.checkInstanceHealth)
+
+    await store.receive(\.delegate.didLogin)
+    await store.receive(\.instanceHealthResponse.success) {
+      $0.healthStatus = .healthy(stubbedServerConfig())
+    }
+    expectNoDifference(savedSessions, [stubbedSession()])
+
   }
 }

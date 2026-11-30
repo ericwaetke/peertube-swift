@@ -53,7 +53,7 @@ struct ProfileTabViewFeature {
 
     case delegate(Delegate)
 
-    enum Delegate {
+    @CasePathable enum Delegate {
       case didLogin
       case didLogout
     }
@@ -131,6 +131,7 @@ struct ProfileTabViewFeature {
           $0 = try! TubeSDKClient(
             scheme: "https", host: session.host, token: session.token, session: urlSession)
         }
+        state.login = nil
         return .merge(
           .send(.checkInstanceHealth),
           .send(.delegate(.didLogin))

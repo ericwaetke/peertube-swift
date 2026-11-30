@@ -35,7 +35,7 @@ struct LoginFeature {
 
     case setClient(TubeSDKClient)
 
-    public enum Delegate {
+    @CasePathable public enum Delegate {
       case didLogin(UserSession)
     }
   }
