@@ -30,6 +30,7 @@ struct SettingsFeature {
   }
 
   @Dependency(\.authClient) var authClient
+  @Dependency(\.dismiss) var dismiss
 
   var body: some ReducerOf<Self> {
     Reduce { state, action in
@@ -42,6 +43,7 @@ struct SettingsFeature {
         //      state.$client.withLock { $0.currentToken = nil }
         return .run { send in
           try? await authClient.deleteSession()
+          await dismiss()
         }
       case .onboardingButtonTapped:
         state.onboarding = OnboardingFeature.State(

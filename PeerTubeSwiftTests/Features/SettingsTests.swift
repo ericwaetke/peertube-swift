@@ -101,4 +101,35 @@ struct SettingsTests {
     expectNoDifference(savedSessions, [stubbedSession()])
 
   }
+
+  @Test func logoutPopsSettingsAndReturnsToProfileRoot() async {
+    var deletedSessions = 0
+
+    var state = ProfileTabFeature.State()
+    state.path.append(
+      .settings(
+        SettingsFeature.State(
+          session: Shared(wrappedValue: stubbedSession(), .inMemory("session"))
+        )
+      )
+    )
+
+    let store = TestStore(initialState: state) {
+      ProfileTabFeature()
+    } withDependencies: {
+      $0.authClient = AuthClient(
+        getSession: { nil },
+        saveSession: { _ in },
+        deleteSession: { deletedSessions += 1 }
+      )
+    }
+
+    await store.send(\.path[id: 0].settings.logoutButtonTapped)
+    await store.receive(\.path.popFrom, 0) {
+      $0.path.pop(from: 0)
+    }
+
+    #expect(deletedSessions == 1)
+    expectNoDifference(store.state.path.count, 0)
+  }
 }
