@@ -56,6 +56,7 @@ struct AppFeature {
     case miniPlayer(MiniPlayerFeature.Action)
     case playerTimeUpdate(Int)
     case videoDetail(PresentationAction<VideoDetailsFeature.Action>)
+    case navigateToChannelFromVideoDetail(host: String, channel: TubeSDK.VideoChannel)
 
     case restoreVideoFromPiP(PlayerManager.VideoInfo)
 
@@ -213,6 +214,9 @@ struct AppFeature {
 
       case .videoDetail(
         .presented(.delegate(.navigateToChannel(host: let host, channel: let channel)))):
+        return .send(.navigateToChannelFromVideoDetail(host: host, channel: channel))
+
+      case .navigateToChannelFromVideoDetail(let host, let channel):
         return openChannel(host: host, channel: channel, in: &state)
 
       case .videoDetail(
