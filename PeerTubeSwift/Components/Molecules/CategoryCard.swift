@@ -38,6 +38,30 @@ let shownCategories: [PeerSeekSDK.Category: CategoryMap] = [
   .vehicles: CategoryMap(color: Color.Category.education, symbol: "car.fill"),
 ]
 
+struct categoryCardFill: ShapeStyle {
+  let color: Color
+
+  func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+    return AnyShapeStyle(
+      LinearGradient(
+        stops: [
+          .init(color: color.mix(with: .white, by: 0), location: 0),
+          .init(color: color.mix(with: .white, by: 0.2), location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .blendMode(.plusDarker)
+      .shadow(
+        .inner(color: Color.black.opacity(0.25), radius: 2, y: -2)
+      )
+      .shadow(
+        .drop(color: Color.black.opacity(0.2), radius: 2, y: 2)
+      )
+    )
+  }
+}
+
 struct CategoryCard: View {
   let category: PeerSeekSDK.Category
   let data: CategoryMap
@@ -55,6 +79,7 @@ struct CategoryCard: View {
           .font(CustomFont.fjallaOne.swiftUIFont(size: 22, relativeTo: .title2))
           .padding(.horizontal, 12)
           .padding(.vertical, 10)
+          .foregroundStyle(Color.Label.categoryLabel)
       }
       Spacer()
     }
@@ -63,7 +88,7 @@ struct CategoryCard: View {
       HStack {
         Spacer()
         Image(systemName: data.symbol)
-          .foregroundStyle(Color.Label.primary)
+          .foregroundStyle(Color.Label.categoryLabel)
           .blendMode(.overlay)
           .font(.system(size: 72))
           .rotationEffect(.degrees(-7))
@@ -72,30 +97,9 @@ struct CategoryCard: View {
     .clipShape(.rect(cornerRadius: 20))
     .background {
       RoundedRectangle(cornerRadius: 20)
-        .fill(
-          data.color.gradient
-            .blendMode(.normal)
-            .shadow(
-              .inner(color: Color.black.opacity(0.25), radius: 2, y: -2)
-            )
-            .blendMode(.plusDarker)
-            .shadow(.drop(color: Color.black.opacity(0.2), radius: 2, y: 2))
-        )
+        .fill(categoryCardFill(color: data.color))
         .stroke(.separator, lineWidth: 0.3)
     }
-    //      .background(data.color.gradient)
-    //      .overlay(alignment: .bottom) {
-    //          LinearGradient(
-    //            gradient: Gradient(stops: [
-    //                .init(color: .clear, location: 0),
-    //                .init(color: .black.opacity(0.25), location: 0.8),
-    //            ]),
-    //            startPoint: .top,
-    //            endPoint: .bottom
-    //          )
-    //          .frame(height: 4)
-    //      }
-
   }
 }
 
