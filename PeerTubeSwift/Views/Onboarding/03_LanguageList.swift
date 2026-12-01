@@ -149,7 +149,7 @@ struct OnboardingLanguageListView: View {
     } label: {
       Image(systemName: "xmark")
     }
-    .buttonStyle(RiverButtonToolbar(type: .gray))
+    .buttonStyle(RiverButtonToolbar(type: .secondary))
   }
 }
 

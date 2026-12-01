@@ -122,12 +122,12 @@ struct OnboardingLaunchScreenView: View {
       Button("Get Started Without Account") {
         store.send(.startWithoutAccountButtonTapped)
       }
-      .buttonStyle(RiverButtonLarge(type: .filled))
+      .buttonStyle(RiverButtonLarge(type: .primary))
 
       Button("Use Peertube Account") {
         store.send(.usePeerTubeAccountButtonTapped)
       }
-      .buttonStyle(RiverButtonLarge(type: .gray))
+      .buttonStyle(RiverButtonLarge(type: .secondary))
 
       Button("What’s Peertube?") {
         store.send(.infoButtonTapped)

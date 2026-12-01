@@ -327,7 +327,7 @@ struct ChannelPreviewView: View {
       Button(store.state.isSubscribedToChannel ? "Unsubscribe" : "Subscribe") {
         store.send(.subscribeButtonTapped)
       }
-      .buttonStyle(RiverButtonSmall(type: store.state.isSubscribedToChannel ? .tinted : .tertiary))
+      .buttonStyle(RiverButtonToggle(active: store.state.isSubscribedToChannel))
     }
   }
 }

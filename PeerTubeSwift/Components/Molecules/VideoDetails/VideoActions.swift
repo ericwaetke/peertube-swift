@@ -117,8 +117,7 @@ struct VideoActionsView: View {
             Image(systemName: "hand.thumbsup")
 
           }
-          .buttonStyle(
-            RiverButtonSmall(type: self.store.state.hasLiked ? .tertiaryActive : .tertiary))
+          .buttonStyle(RiverButtonToggle(active: self.store.state.hasLiked))
 
           Text(likes.formatted())
             .font(CustomFont.inclusiveSansRegular.swiftUIFont(size: 13, relativeTo: .footnote))
@@ -129,12 +128,9 @@ struct VideoActionsView: View {
           Button {
             self.store.send(.dislikeButtonTapped)
           } label: {
-
             Image(systemName: "hand.thumbsdown")
-
           }
-          .buttonStyle(
-            RiverButtonSmall(type: self.store.state.hasDisliked ? .tertiaryActive : .tertiary))
+          .buttonStyle(RiverButtonToggle(active: self.store.state.hasDisliked))
 
           Text(dislikes.formatted())
             .contentTransition(.numericText())
@@ -168,14 +164,14 @@ struct VideoActionsView: View {
             systemImage: "gear"
           )
         }
-        .buttonStyle(RiverButtonSmall(type: .tertiary))
+        .buttonStyle(RiverButtonToggle(active: false))
       }
 
       if let url = URL(string: "https://\(self.store.state.host)/w/\(self.store.state.videoId)") {
         ShareLink(item: url) {
           Image(systemName: "square.and.arrow.up")
         }
-        .buttonStyle(RiverButtonSmall(type: .tertiary))
+        .buttonStyle(RiverButtonToggle(active: false))
       }
     }
   }

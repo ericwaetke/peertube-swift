@@ -251,7 +251,7 @@ struct WhatIsPeerTubeView: View {
         Button("Back") {
           store.send(.backButtonTapped)
         }
-        .buttonStyle(RiverButtonLarge(type: .gray))
+        .buttonStyle(RiverButtonLarge(type: .secondary))
         .transition(.offset(y: 50).combined(with: .blurReplace))
       }
       Spacer()
@@ -266,7 +266,7 @@ struct WhatIsPeerTubeView: View {
         } label: {
           Text(store.currentStep.nextButtonVisible ? "Next" : "Close")
         }
-        .buttonStyle(RiverButtonLarge(type: .filled))
+        .buttonStyle(RiverButtonLarge(type: .primary))
         .transition(.offset(y: 50).combined(with: .blurReplace))
       }
     }
@@ -286,7 +286,7 @@ struct WhatIsPeerTubeView: View {
     } label: {
       Image(systemName: "xmark")
     }
-    .buttonStyle(RiverButtonToolbar(type: .gray))
+    .buttonStyle(RiverButtonToolbar(type: .secondary))
   }
 }
 

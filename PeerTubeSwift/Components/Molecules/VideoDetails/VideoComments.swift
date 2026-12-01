@@ -339,7 +339,7 @@ struct CommentTreeView: View {
           Image(systemName: "text.bubble")
         }
         .accessibilityLabel("Write a reply")
-        .buttonStyle(RiverButtonSmall(type: .tertiary))
+        .buttonStyle(RiverButtonToggle(active: false))
       }
 
       // TODO: Open Comment Menu
@@ -366,7 +366,7 @@ struct CommentTreeView: View {
         Image(systemName: "ellipsis")
       }
       .accessibilityLabel("Write a reply")
-      .buttonStyle(RiverButtonSmall(type: .tertiary))
+      .buttonStyle(RiverButtonToggle(active: false))
     }
     .padding(.top, 2)
   }

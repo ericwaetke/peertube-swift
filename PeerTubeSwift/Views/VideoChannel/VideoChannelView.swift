@@ -40,13 +40,13 @@ struct VideoChannelView: View {
         if #available(iOS 26.0, *) {
           ToolbarItem(placement: .primaryAction) {
             ShareLink(item: URL(string: "https://woven.design")!)
-              .buttonStyle(RiverButtonToolbar(type: .gray))
+              .buttonStyle(RiverButtonToolbar(type: .secondary))
           }
           .sharedBackgroundVisibility(.hidden)
         } else {
           ToolbarItem(placement: .primaryAction) {
             ShareLink(item: URL(string: "https://woven.design")!)
-              .buttonStyle(RiverButtonToolbar(type: .gray))
+              .buttonStyle(RiverButtonToolbar(type: .secondary))
           }
         }
       }

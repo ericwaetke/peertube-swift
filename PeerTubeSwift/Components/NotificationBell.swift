@@ -134,7 +134,7 @@ struct NotificationBell: View {
           old == true && new == false && store.hadInteraction
         }
     }
-    .buttonStyle(RiverButtonSmall(type: .tertiary))
+    .buttonStyle(RiverButtonToggle(active: false))
     .alert($store.scope(state: \.alert, action: \.alert))
   }
 }

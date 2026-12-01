@@ -151,7 +151,7 @@ struct LoginView: View {
       }
     }
     .disabled(store.isLoading || store.username.isEmpty || store.password.isEmpty)
-    .buttonStyle(RiverButtonToolbar(type: .fill))
+    .buttonStyle(RiverButtonToolbar(type: .primary))
   }
 
   var body: some View {

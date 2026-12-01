@@ -64,7 +64,7 @@ struct VideoDescriptionView: View {
             Button("show less") {
               store.send(.showLessButtonTapped)
             }
-            .buttonStyle(RiverButtonSmall(type: .tertiary))
+            .buttonStyle(RiverButtonToggle(active: false))
           }
           Spacer()
         }

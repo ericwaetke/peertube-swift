@@ -356,7 +356,7 @@ struct OnboardingView: View {
         Button("Back") {
           store.send(.backButtonTapped)
         }
-        .buttonStyle(RiverButtonLarge(type: .gray))
+        .buttonStyle(RiverButtonLarge(type: .secondary))
         .transition(.offset(y: 50).combined(with: .blurReplace))
       }
       Spacer()

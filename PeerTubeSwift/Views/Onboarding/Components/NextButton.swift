@@ -53,7 +53,7 @@ struct O_NextButtonView: View {
     Button(store.variant.label) {
       store.send(.nextButtonTapped(store.variant))
     }
-    .buttonStyle(RiverButtonLarge(type: .filled))
+    .buttonStyle(RiverButtonLarge(type: .primary))
     .transition(.offset(y: 50).combined(with: .blurReplace))
     .animation(.default, value: store.variant)
   }
