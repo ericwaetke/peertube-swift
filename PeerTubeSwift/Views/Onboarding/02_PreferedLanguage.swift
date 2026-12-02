@@ -138,7 +138,7 @@ struct OnboardingPreferedLanguageView: View {
       )
       .foregroundStyle(Color("Label/Secondary"))
     }
-
+    .listRowBackground(Color.Backgrounds.card)
   }
 
   @ViewBuilder

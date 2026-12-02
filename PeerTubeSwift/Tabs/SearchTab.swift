@@ -149,6 +149,7 @@ struct SearchTab: View {
     .navigationTitle("Search")
     .searchable(
       text: $store.searchText.sending(\.setSearch),
+      placement: .navigationBarDrawer(displayMode: .always)
     )
     .searchSuggestions({
       ForEach(store.suggestions, id: \.self) { suggestion in
@@ -159,6 +160,7 @@ struct SearchTab: View {
     .onSubmit(of: .search) {
       self.store.send(.startSearch)
     }
+    .background(Color.Backgrounds.base)
   }
 }
 

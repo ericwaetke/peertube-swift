@@ -92,6 +92,7 @@ struct SettingsView: View {
             Spacer()
           }
         }
+        .listRowBackground(Color.Backgrounds.card)
       }
 
       if store.session != nil {
@@ -131,6 +132,7 @@ struct SettingsView: View {
             Spacer()
           }
         }
+        .listRowBackground(Color.Backgrounds.card)
       }
       Section {
         Button {
@@ -156,6 +158,8 @@ struct SettingsView: View {
           Spacer()
         }
       }
+      .listRowBackground(Color.Backgrounds.card)
+
       Button {
         store.send(.logoutButtonTapped)
       } label: {
@@ -163,6 +167,7 @@ struct SettingsView: View {
           .foregroundStyle(Color("Label/Action"))
           .font(CustomFont.inclusiveSansRegular.swiftUIFont(size: 17, relativeTo: .body))
       }
+      .listRowBackground(Color.Backgrounds.card)
       Button {
         store.send(.onboardingButtonTapped)
       } label: {
@@ -170,12 +175,14 @@ struct SettingsView: View {
           .foregroundStyle(Color("Label/Action"))
           .font(CustomFont.inclusiveSansRegular.swiftUIFont(size: 17, relativeTo: .body))
       }
+      .listRowBackground(Color.Backgrounds.card)
     }
     .navigationTitle("Account Settings")
     .fullScreenCover(item: $store.scope(state: \.onboarding, action: \.onboarding)) { childStore in
       OnboardingView(store: childStore)
     }
-
+    .scrollContentBackground(.hidden)
+    .background(Color.Backgrounds.base)
   }
 }
 

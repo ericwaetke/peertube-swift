@@ -217,6 +217,7 @@ struct ProfileTabView: View {
           .foregroundStyle(Color("Label/Secondary"))
         }
       }
+      .listRowBackground(Color.Backgrounds.card)
 
       Section {
         WatchHistory(
@@ -240,6 +241,7 @@ struct ProfileTabView: View {
           }
         }
       }
+      .listRowBackground(Color.Backgrounds.card)
 
       // TODO: Add this section lol
       //      Section {
@@ -257,6 +259,8 @@ struct ProfileTabView: View {
       //        }
       //      }
     }
+    .scrollContentBackground(.hidden)
+    .background(Color.Backgrounds.base)
     .navigationTitle("Your Profile")
     .task {
       self.store.send(.onAppear)

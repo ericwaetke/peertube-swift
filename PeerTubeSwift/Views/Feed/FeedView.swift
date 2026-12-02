@@ -36,7 +36,7 @@ struct Feed: View {
     .refreshable {
       await store.send(.pulledToRefresh).finish()
     }
-    .background(Color(uiColor: UIColor.systemGroupedBackground))
+    .background(Color.Backgrounds.base)
     .navigationTitle(store.feedType.navigationTitle)
   }
 }

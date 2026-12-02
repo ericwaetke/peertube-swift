@@ -131,6 +131,7 @@ struct ExploreTab: View {
         .tint(Color.primary)
       }
     }
+    .background(Color.Backgrounds.base)
   }
 }
 

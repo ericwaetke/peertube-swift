@@ -433,6 +433,7 @@ struct VideoDetails: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
           }
+          .background(Color.Backgrounds.card)
         }
       } else {
         ProgressView()
