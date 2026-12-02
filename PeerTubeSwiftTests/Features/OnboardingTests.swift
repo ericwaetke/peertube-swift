@@ -1,17 +1,10 @@
-//
-//  OnboardingTests.swift
-//  PeerTubeSwift
-//
-//  Created by Eric Wätke on 08.10.26.
-//
-
 import ComposableArchitecture
 import Foundation
+import GRDB
+import SQLiteData
 import Testing
 
 @testable import PeerTubeSwift
-
-// MARK: - Helpers
 
 private func onboardingState(
   step: OnboardingStep = .launchScreen,
@@ -29,12 +22,6 @@ private func onboardingState(
   )
 }
 
-/// Builds `AppFeature.State` with a controlled `hadOnboarding` flag.
-///
-/// Must be called from inside `TestStore(initialState:)`'s autoclosure so that
-/// constructing the state (its tab features hold `@FetchAll` properties) runs with
-/// the store's prepared `defaultDatabase` dependency. Building it beforehand reads
-/// the blank test-value database and records an issue.
 private func appInitialState(
   hadOnboarding: Bool = false,
   onboarding: OnboardingFeature.State? = nil
@@ -45,8 +32,13 @@ private func appInitialState(
   return state
 }
 
-/// Records invocations of the `@Dependency(\.dismiss)` effect so tests can
-/// assert that a feature asked to be dismissed.
+private let subscribedRecommendation = RecommendedChannel(
+  name: "Alice",
+  channel_id: "alice",
+  instance: "peertube.example",
+  primary_language: "en"
+)
+
 private final class DismissRecorder: @unchecked Sendable {
   private let lock = NSLock()
   private var count = 0
@@ -63,8 +55,6 @@ private final class DismissRecorder: @unchecked Sendable {
     return count
   }
 }
-
-// MARK: - OnboardingFeature (parent flow & navigation)
 
 @MainActor
 struct OnboardingTests {
@@ -83,10 +73,8 @@ struct OnboardingTests {
       OnboardingFeature()
     }
 
-    // Child action via chained case key path (the @Reducer macro makes these @CasePathable)
     await store.send(\.launchScreen.startWithoutAccountButtonTapped)
 
-    // Parent returned .send(.setOnboardingStep(...)) from an effect → must be received
     await store.receive(\.setOnboardingStep, .preferedLanguage) {
       $0.onboardingStep = .preferedLanguage
     }
@@ -107,9 +95,8 @@ struct OnboardingTests {
       $0.recommendedChannels.loading = false
     }
 
-    // The last step shows the finish variant, which completes onboarding directly.
     await store.send(\.nextButton.nextButtonTapped, .finish)
-    await store.receive(\.finishOnboarding)  // only emitted when stepCount == .withoutLogin
+    await store.receive(\.finishOnboarding)
   }
 
   @Test func launchScreenWithAccountGoesToCorrectScreen() async {
@@ -117,7 +104,6 @@ struct OnboardingTests {
       OnboardingFeature()
     }
 
-    // This action *does* change state: stepCount flips .withoutLogin → .withLogin.
     await store.send(\.launchScreen.usePeerTubeAccountButtonTapped) {
       $0.onboardingStepCount = .withLogin
     }
@@ -132,8 +118,6 @@ struct OnboardingTests {
       OnboardingFeature()
     }
 
-    // No trailing closure: stepCount is already .withoutLogin, so the send itself
-    // makes no observable change. The step transition arrives via the effect below.
     await store.send(\.launchScreen.startWithoutAccountButtonTapped)
     await store.receive(\.setOnboardingStep, .preferedLanguage) {
       $0.onboardingStep = .preferedLanguage
@@ -145,7 +129,6 @@ struct OnboardingTests {
       OnboardingFeature()
     }
 
-    // The info button presents the "What is PeerTube" sheet.
     await store.send(\.launchScreen.infoButtonTapped) {
       $0.launchScreen.whatIsPeertube = WhatIsPeertubeFeature.State()
     }
@@ -156,9 +139,7 @@ struct OnboardingTests {
       OnboardingFeature()
     }
 
-    // No closure: the reducer only spawns an effect, state changes on receive.
     await store.send(\.backButtonTapped)
-    // Login step collapses the keyboard before advancing; focusedField is already nil.
     await store.receive(\.collapseKeyboard)
     await store.receive(\.setOnboardingStep, .launchScreen) {
       $0.onboardingStep = .launchScreen
@@ -166,16 +147,12 @@ struct OnboardingTests {
     }
   }
 
-  /// In the UI the login step's button uses the .login variant (which forwards to
-  /// LoginFeature's network login — no test seam for that). This documents that
-  /// the reducer's step logic still advances when driven with the .next variant.
   @Test func nextVariantFromLoginAdvancesToPreferedLanguage() async {
     let store = TestStore(initialState: onboardingState(step: .login, stepCount: .withLogin)) {
       OnboardingFeature()
     }
 
     await store.send(\.nextButton.nextButtonTapped, .next)
-    // Login step collapses the keyboard before advancing; focusedField is already nil.
     await store.receive(\.collapseKeyboard)
     await store.receive(\.setOnboardingStep, .preferedLanguage) {
       $0.onboardingStep = .preferedLanguage
@@ -212,7 +189,6 @@ struct OnboardingTests {
     await store.send(\.backButtonTapped)
     await store.receive(\.setOnboardingStep, .launchScreen) { $0.onboardingStep = .launchScreen }
 
-    // From the launch screen back is a no-op: the effect returns early.
     await store.send(\.backButtonTapped)
   }
 
@@ -238,23 +214,11 @@ struct OnboardingTests {
       $0.dismiss = DismissEffect { recorder.record() }
     }
 
-    // Skip only runs dismiss() — no state change, so no trailing closure.
     let task = await store.send(\.skipButtonTapped)
     await task.finish()
     #expect(recorder.invocations == 1)
   }
 
-  // MARK: TDD
-
-  /// The recommended-channels step is the end of *both* flows, so its button uses
-  /// the .finish variant — which completes onboarding even when logging in.
-  ///
-  /// If a `OnboardingStep.rules` step is added to the with-login flow later, this
-  /// step stops being the end for `.withLogin`: give `nextButtonVariant` the
-  /// step count (`.finish` only for `.withoutLogin`, `.next` for `.withLogin`)
-  /// and assert the advance here instead:
-  ///
-  ///   await store.receive(\.setOnboardingStep, .rules) { $0.onboardingStep = .rules }
   @Test func finishFromRecommendedChannelsFinishesEvenWhenWithLogin() async {
     let store = TestStore(
       initialState: onboardingState(step: .recommendedChannels, stepCount: .withLogin)
@@ -264,7 +228,7 @@ struct OnboardingTests {
 
     await store.send(\.nextButton.nextButtonTapped, .finish)
     await store.receive(\.finishOnboarding)
-    #expect(store.state.onboardingStep == .recommendedChannels)  // step itself is untouched
+    #expect(store.state.onboardingStep == .recommendedChannels)
   }
 
   // TDD (blocked on OnboardingStep.rules — does not compile yet):
@@ -282,13 +246,8 @@ struct OnboardingTests {
   // }
 }
 
-// MARK: - Child features
-
 @MainActor
 struct OnboardingLanguageTests {
-  /// Devices report region-qualified identifiers ("en-US", "de-DE") while
-  /// `systemLanguages` uses minimal identifiers ("en", "de"). Resolving them
-  /// keeps the selected/recommended lists from being empty on a real device.
   @Test func defaultLanguagesResolveRegionQualifiedIdentifiers() {
     let languages = Locale.Language.defaultPreferredLanguages(
       preferred: ["en-US", "de-DE", "zh-Hans-CN"],
@@ -304,8 +263,6 @@ struct OnboardingLanguageTests {
     )
     #expect(languages.count == 1)
   }
-
-  // MARK: OnboardingPreferedLanguageFeature
 
   @Test func addLanguageButtonTappedPresentsSheet() async throws {
     let initialState = OnboardingPreferedLanguageFeature.State()
@@ -343,8 +300,6 @@ struct OnboardingLanguageTests {
   }
 
   @Test func languageTappedForAlreadySelectedLanguageOnlyDismissesSheet() async throws {
-    // Use an injected language rather than the locale/app-storage-derived
-    // default, so this test behaves the same on a device and a simulator.
     let language = Locale.Language(identifier: "en")
     var initialState = OnboardingPreferedLanguageFeature.State()
     initialState.$languages.withLock { $0 = [language] }
@@ -354,8 +309,6 @@ struct OnboardingLanguageTests {
       OnboardingPreferedLanguageFeature()
     }
 
-    // Duplicate tap: languages must not change (no closure on send), but the
-    // sheet is still dismissed.
     await store.send(.addLanguageSheet(.presented(.languageTapped(language))))
     await store.receive(\.dismissSheet) { $0.addLanguageSheet = nil }
   }
@@ -368,8 +321,6 @@ struct OnboardingLanguageTests {
       OnboardingPreferedLanguageFeature()
     }
 
-    // The sheet stays presented while the child action is processed; dismissal
-    // happens when the parent's `.dismissSheet` effect is received.
     await store.send(.addLanguageSheet(.presented(.dismissButtonTapped)))
     await store.receive(\.dismissSheet) { $0.addLanguageSheet = nil }
   }
@@ -390,8 +341,6 @@ struct OnboardingLanguageTests {
     }
   }
 
-  // MARK: OnboardingLanguageListFeature
-
   @Test func languageListStateExcludesAlreadySelectedLanguages() async throws {
     guard let language = Locale.Language.systemLanguages.first else {
       Issue.record("Expected at least one system language")
@@ -402,8 +351,6 @@ struct OnboardingLanguageTests {
     #expect(!state.availableLanguages.contains(language))
     #expect(!state.preferedLanguages.contains(language))
   }
-
-  // MARK: OnboardingTopicsFeature
 
   @Test func tappingCategoryAddsItToSelection() async throws {
     guard let category = shownCategories.keys.first else {
@@ -438,8 +385,6 @@ struct OnboardingLanguageTests {
   }
 }
 
-// MARK: - OnboardingRulesFeature
-
 @MainActor
 struct OnboardingRulesTests {
   @Test func acceptGuidelinesToggleUpdatesSharedState() async {
@@ -473,15 +418,8 @@ struct OnboardingRulesTests {
   }
 }
 
-// MARK: - AppFeature ↔ onboarding wiring
-
 @MainActor
 struct AppOnboardingTests {
-  /// Every App-level test must prepare `defaultDatabase`: `AppFeature.State`
-  /// construction and the feature reducers touch `@Dependency(\.defaultDatabase)`.
-  /// `bootstrapDatabase()` (the same call the app makes at launch) provisions a
-  /// fresh, migrated temporary database in test context. Build the initial state
-  /// inline so it is produced inside `TestStore`'s prepared dependency scope.
   @Test func taskOpensOnboardingWhenNotSeenBefore() async {
     let store = TestStore(initialState: appInitialState(hadOnboarding: false)) {
       AppFeature()
@@ -490,7 +428,6 @@ struct AppOnboardingTests {
     }
 
     await store.send(\.task)
-    // authClient's testValue returns nil, so sessionLoaded(nil) follows.
     await store.receive(\.openOnboarding) { $0.onboarding = onboardingState() }
     await store.receive(\.sessionLoaded, .none) { $0.isLoaded = true }
   }
@@ -507,7 +444,6 @@ struct AppOnboardingTests {
       try! $0.bootstrapDatabase()
     }
 
-    // Diagnostic: the presented child must be present when the action is sent.
     #expect(store.state.onboarding != nil)
 
     await store.send(.onboarding(.presented(.finishOnboarding))) {
@@ -529,8 +465,6 @@ struct AppOnboardingTests {
 
     #expect(store.state.onboarding != nil)
 
-    // The child calls `dismiss()`, which sends `.onboarding(.dismiss)`; the
-    // presentation reducer then nils the presented state.
     await store.send(.onboarding(.presented(.skipButtonTapped))) {
       $0.$hadOnboarding.withLock { $0 = true }
     }
@@ -539,8 +473,6 @@ struct AppOnboardingTests {
     }
   }
 }
-
-// MARK: - Exhaustive step mappings
 
 extension BaseSuite {
   @MainActor
@@ -592,8 +524,6 @@ extension BaseSuite {
     }
   }
 }
-
-// MARK: - With-account flow and persistence
 
 extension BaseSuite {
   @MainActor
@@ -768,8 +698,6 @@ extension BaseSuite {
   }
 }
 
-// MARK: - App wiring and replay
-
 extension BaseSuite {
   @MainActor
   @Suite(.serialized) struct AppOnboardingHardenedTests {
@@ -794,16 +722,54 @@ extension BaseSuite {
   }
 }
 
-// MARK: - Channel recommendations placeholder
-
 extension BaseSuite {
   @MainActor
-  @Suite(.serialized) struct RecommendedChannelsPlaceholderTests {
-    /// Channels are now loaded from PeerSeek when the step is reached, so the
-    /// step starts empty rather than with seeded channels.
+  @Suite(.serialized) struct RecommendedChannelsTests {
     @Test func channelsStepStartsEmptyUntilRecommendationsLoad() {
       let state = OnboardingRecommendedChannelsFeature.State()
       #expect(state.hasChannels == false)
+    }
+
+    @Test func subscribingToRecommendedChannelPersistsFeedVisibleSubscription() async throws {
+      let channel = subscribedRecommendation
+      let channelID = "\(channel.channel_id)@\(channel.instance)"
+
+      let database = try appDatabase()
+
+      let store = TestStore(
+        initialState: OnboardingRecommendedChannelsFeature.State()
+      ) {
+        OnboardingRecommendedChannelsFeature()
+      } withDependencies: {
+        $0.defaultDatabase = database
+        $0.channelRecommendations.getChannelRecommendations = { _ in [channel] }
+        $0.channelRecommendations.loadAvatar = { _, _ in nil }
+      }
+      store.exhaustivity = .off
+
+      await store.send(.loadChannelRecommendations)
+      await store.receive(\.saveChannelRecommendations)
+
+      await store.send(.channels(.element(id: channel.id, action: .subscribeButtonTapped)))
+      await store.finish()
+
+      let subscriptionExists = try await database.read { db in
+        try Row.fetchOne(
+          db,
+          sql: "SELECT 1 FROM peertubeSubscriptions WHERE channelID = ?",
+          arguments: [channelID]
+        ) != nil
+      }
+      #expect(subscriptionExists)
+
+      let channelExists = try await database.read { db in
+        try Row.fetchOne(
+          db,
+          sql: "SELECT 1 FROM videoChannels WHERE id = ?",
+          arguments: [channelID]
+        ) != nil
+      }
+      #expect(channelExists)
     }
   }
 }

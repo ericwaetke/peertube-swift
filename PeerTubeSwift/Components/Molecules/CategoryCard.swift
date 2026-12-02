@@ -51,7 +51,7 @@ struct categoryCardFill: ShapeStyle {
         startPoint: .top,
         endPoint: .bottom
       )
-      .blendMode(.plusDarker)
+      //      .blendMode(.plusDarker)
       .shadow(
         .inner(color: Color.black.opacity(0.25), radius: 2, y: -2)
       )

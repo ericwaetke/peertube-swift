@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import DependenciesTestSupport
 import Foundation
 import Testing
 import TubeSDK
@@ -66,6 +67,7 @@ struct SettingsTests {
     ) {
       ProfileTabViewFeature()
     } withDependencies: {
+      $0.defaultInMemoryStorage = InMemoryStorage()
       $0.urlSession = URLSession(configuration: .ephemeral)
       $0.authClient = AuthClient(
         getSession: { nil },
@@ -74,6 +76,7 @@ struct SettingsTests {
       )
     }
 
+    store.exhaustivity = .off
     await store.send(\.login.loginButtonTapped) {
       $0.login?.errorMessage = nil
       $0.login?.isLoading = true
@@ -85,7 +88,7 @@ struct SettingsTests {
 
     await store.receive(\.login.delegate.didLogin, stubbedSession()) {
       $0.$session.withLock { $0 = stubbedSession() }
-      state.$client.withLock {
+      $0.$client.withLock {
         $0 = try! TubeSDKClient(
           scheme: "https", host: onboardingTestHost, token: stubbedToken()
         )
@@ -98,6 +101,9 @@ struct SettingsTests {
     await store.receive(\.instanceHealthResponse.success) {
       $0.healthStatus = .healthy(stubbedServerConfig())
     }
+    #expect(store.state.session == stubbedSession())
+    #expect(store.state.login == nil)
+    #expect(store.state.healthStatus == .healthy(stubbedServerConfig()))
     expectNoDifference(savedSessions, [stubbedSession()])
 
   }

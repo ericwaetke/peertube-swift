@@ -212,6 +212,23 @@ struct ChannelPreviewFeature {
           await withErrorReporting {
             if newSubscriptionState {
               try await database.write { db in
+                if try Instance.find(channelHost).fetchOne(db) == nil {
+                  try Instance.insert {
+                    Instance(host: channelHost, scheme: "https")
+                  }.execute(db)
+                }
+
+                if try VideoChannel.find(channelId).fetchOne(db) == nil {
+                  try VideoChannel.insert {
+                    VideoChannel(
+                      id: channelId,
+                      name: videoChannel.displayName ?? channelUsername,
+                      avatarUrl: videoChannel.avatars?.first?.fileUrl,
+                      instanceID: channelHost
+                    )
+                  }.execute(db)
+                }
+
                 try PeertubeSubscription.insert {
                   PeertubeSubscription.Draft(channelID: channelId, createdAt: .now)
                 }.execute(db)
