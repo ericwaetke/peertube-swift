@@ -344,7 +344,7 @@ struct OnboardingView: View {
     .overlay(alignment: .bottom) {
       bottomBar
     }
-    .background(Color(uiColor: .secondarySystemBackground))
+    .background(Color.Backgrounds.base)
     .animation(.default, value: store.onboardingStep.onboardingHeaderVisible)
     .animation(.default, value: store.state.onboardingStep)
   }

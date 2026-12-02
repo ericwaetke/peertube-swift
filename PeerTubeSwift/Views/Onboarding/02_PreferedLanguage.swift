@@ -75,6 +75,8 @@ struct OnboardingPreferedLanguageView: View {
     Form {
       selectedLanguages
     }
+    .scrollContentBackground(.hidden)
+    .background(Color.Backgrounds.base)
     .sheet(item: $store.scope(state: \.addLanguageSheet, action: \.addLanguageSheet)) {
       addLanguageSheet in
       OnboardingLanguageListView(store: addLanguageSheet)
