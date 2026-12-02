@@ -365,11 +365,12 @@ struct OnboardingView: View {
           .contentTransition(
             .numericText(value: Double(store.state.topics.selectedCategories.count))
           )
+          .foregroundStyle(Color.Label.primary)
           .padding(.horizontal, 14)
           .padding(.vertical, 6)
           .background(
             Capsule()
-              .fill(.white)
+              .fill(Color.Backgrounds.card)
           )
           .transition(.offset(y: 50).combined(with: .blurReplace))
 
@@ -381,6 +382,7 @@ struct OnboardingView: View {
         } label: {
           Text("Skip")
         }
+        .buttonStyle(RiverButtonLarge(type: .plain))
         .transition(.offset(y: 50).combined(with: .blurReplace))
       }
       if store.onboardingStep.nextButtonVisible {
