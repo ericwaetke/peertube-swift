@@ -308,7 +308,7 @@ struct ChannelPreviewView: View {
       .padding(.vertical, 20)
       .background(
         RoundedRectangle(cornerRadius: 26)
-          .fill(.white)
+          .fill(Color.Backgrounds.card)
           .stroke(.separator, lineWidth: 0.33)
       )
     } else {
