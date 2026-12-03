@@ -32,6 +32,14 @@ private func appInitialState(
   return state
 }
 
+private struct PreferredLanguagesWriter {
+  @Shared(.appStorage("preferedLanguages")) var languages: [Locale.Language] = []
+
+  func write(_ languages: [Locale.Language]) {
+    self.$languages.withLock { $0 = languages }
+  }
+}
+
 private let subscribedRecommendation = RecommendedChannel(
   name: "Alice",
   channel_id: "alice",
@@ -143,6 +151,44 @@ struct OnboardingTests {
     await store.receive(\.collapseKeyboard)
     await store.receive(\.setOnboardingStep, .launchScreen) {
       $0.onboardingStep = .launchScreen
+      $0.nextButton.variant = .next
+    }
+  }
+
+  @Test func tappingLogInButtonCollapsesKeyboard() async {
+    installOnboardingStubProtocol()
+
+    var savedSessions: [UserSession] = []
+    var state = onboardingState(step: .login, stepCount: .withLogin)
+    state.login.username = "alice"
+    state.login.password = "secret"
+
+    let store = TestStore(initialState: state) {
+      OnboardingFeature()
+    } withDependencies: {
+      $0.authClient = AuthClient(
+        getSession: { nil },
+        saveSession: { savedSessions.append($0) },
+        deleteSession: {}
+      )
+    }
+
+    await store.send(\.nextButton.nextButtonTapped, .login)
+
+    await store.receive(\.collapseKeyboard)
+    await store.receive(\.login.loginButtonTapped) {
+      $0.login.isLoading = true
+      $0.login.errorMessage = nil
+    }
+
+    await store.receive(\.login.loginResponse.success, stubbedSession()) {
+      $0.login.isLoading = false
+    }
+
+    await store.receive(\.login.delegate.didLogin, stubbedSession())
+
+    await store.receive(\.setOnboardingStep, .preferedLanguage) {
+      $0.onboardingStep = .preferedLanguage
       $0.nextButton.variant = .next
     }
   }
@@ -278,6 +324,7 @@ struct OnboardingLanguageTests {
   }
 
   @Test func languageTappedAddsLanguageAndDismissesSheet() async throws {
+    PreferredLanguagesWriter().write([])
     var initialState = OnboardingPreferedLanguageFeature.State()
     guard
       let newLanguage = Locale.Language.systemLanguages.first(where: {
@@ -600,6 +647,7 @@ extension BaseSuite {
     }
 
     @Test func selectedLanguageIsVisibleInParentState() async throws {
+      PreferredLanguagesWriter().write([])
       let store = TestStore(
         initialState: onboardingState(step: .preferedLanguage, stepCount: .withoutLogin)
       ) {

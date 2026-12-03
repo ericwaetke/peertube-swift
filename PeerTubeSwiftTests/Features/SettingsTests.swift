@@ -130,9 +130,11 @@ struct SettingsTests {
       )
     }
 
-    await store.send(\.path[id: 0].settings.logoutButtonTapped)
-    await store.receive(\.path.popFrom, 0) {
-      $0.path.pop(from: 0)
+    let settingsId = state.path.ids.first!
+
+    await store.send(\.path[id: settingsId].settings.logoutButtonTapped)
+    await store.receive(\.path.popFrom, settingsId) {
+      $0.path.pop(from: settingsId)
     }
 
     #expect(deletedSessions == 1)

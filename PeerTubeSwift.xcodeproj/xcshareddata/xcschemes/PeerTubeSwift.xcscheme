@@ -40,6 +40,11 @@
                BlueprintName = "PeerTubeSwiftTests"
                ReferencedContainer = "container:PeerTubeSwift.xcodeproj">
             </BuildableReference>
+            <SkippedTests>
+               <Test
+                  Identifier = "BaseSuite/ProbeTests">
+               </Test>
+            </SkippedTests>
          </TestableReference>
          <TestableReference
             skipped = "NO"

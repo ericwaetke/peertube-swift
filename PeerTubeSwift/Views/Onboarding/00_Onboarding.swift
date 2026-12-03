@@ -221,7 +221,10 @@ struct OnboardingFeature {
             }
           }
         case .login:
-          return .send(.login(.loginButtonTapped))
+          return .concatenate([
+            .send(.collapseKeyboard),
+            .send(.login(.loginButtonTapped)),
+          ])
         case .finish:
           return .send(.finishOnboarding)
         }
