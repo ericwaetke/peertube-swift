@@ -25,7 +25,7 @@ struct ChannelRecommendationsFeature {
     case getRecommendations
   }
 
-  @Dependency(\.channelRecommendations) var channelRecommendations
+  @Dependency(\.channelDiscovery) var channelDiscovery
 
   var body: some ReducerOf<Self> {
     Reduce { state, action in
@@ -44,7 +44,7 @@ struct ChannelRecommendationsFeature {
           print("getting recommendations")
           do {
             await send(.setLoading(true))
-            let channels = try await channelRecommendations.getChannelPicks()
+            let channels = try await channelDiscovery.getChannelPicks()
             await send(.setChannels(channels))
           } catch {
             await send(.setError(error.localizedDescription))

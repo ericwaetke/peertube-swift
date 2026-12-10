@@ -76,7 +76,7 @@ struct ChannelPreviewFeature {
     case channelTapped
   }
 
-  @Dependency(\.channelRecommendations) var channelRecommendations
+  @Dependency(\.channelDiscovery) var channelDiscovery
 
   var body: some ReducerOf<Self> {
     Scope(state: \.notificationBell, action: \.notificationBell) {
@@ -151,7 +151,7 @@ struct ChannelPreviewFeature {
 
         state.isLoadingAvatar = true
         return .run { [handle, host] send in
-          let url = await channelRecommendations.loadAvatar(handle, host)
+          let url = await channelDiscovery.loadAvatar(handle, host)
           await send(.avatarLoaded(url))
         }
         .cancellable(id: "avatar-\(handle)@\(host)", cancelInFlight: true)
@@ -272,6 +272,7 @@ struct ChannelPreviewView: View {
           Text(description)
             .font(CustomFont.inclusiveSansRegular.swiftUIFont(size: 15, relativeTo: .subheadline))
             .foregroundStyle(Color.Label.primary)
+            .lineLimit(2)
         }
 
         if store.language != nil || store.primaryCategory != nil {

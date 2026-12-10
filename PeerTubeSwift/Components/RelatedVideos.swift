@@ -14,7 +14,7 @@ import SwiftUI
 
 @Reducer
 struct RelatedVideosFeature {
-  @Dependency(\.channelRecommendations) var channelRecommendations
+  @Dependency(\.channelDiscovery) var channelDiscovery
   @Dependency(\.peertubeOrchestrator) var peertubeOrchestrator
 
   @ObservableState
@@ -94,7 +94,7 @@ struct RelatedVideosFeature {
 
           effects.append(
             .run { [cardId, channelHandle, host] send in
-              let url = await channelRecommendations.loadAvatar(channelHandle, host)
+              let url = await channelDiscovery.loadAvatar(channelHandle, host)
               await send(.avatarLoaded(id: cardId, url: url))
             }
             .cancellable(id: "related-avatar-\(channelId)", cancelInFlight: true)

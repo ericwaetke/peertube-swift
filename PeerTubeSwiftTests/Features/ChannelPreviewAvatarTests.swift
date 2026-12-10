@@ -63,7 +63,7 @@ extension BaseSuite {
       let store = TestStore(initialState: previewState()) {
         ChannelPreviewFeature()
       } withDependencies: {
-        $0.channelRecommendations.loadAvatar = { handle, instance in
+        $0.channelDiscovery.loadAvatar = { handle, instance in
           spy.record(handle: handle, instance: instance)
           return spy.result
         }
@@ -98,7 +98,7 @@ extension BaseSuite {
       let store = TestStore(initialState: previewState(avatarURL: avatarURL)) {
         ChannelPreviewFeature()
       } withDependencies: {
-        $0.channelRecommendations.loadAvatar = { handle, instance in
+        $0.channelDiscovery.loadAvatar = { handle, instance in
           spy.record(handle: handle, instance: instance)
           return spy.result
         }
@@ -114,7 +114,7 @@ extension BaseSuite {
       let store = TestStore(initialState: previewState()) {
         ChannelPreviewFeature()
       } withDependencies: {
-        $0.channelRecommendations.loadAvatar = { _, _ in
+        $0.channelDiscovery.loadAvatar = { _, _ in
           spy.record(handle: "", instance: "")
           return nil
         }

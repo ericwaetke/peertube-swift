@@ -3,6 +3,7 @@ import Foundation
 import GRDB
 import SQLiteData
 import Testing
+import TubeSDK
 
 @testable import PeerTubeSwift
 
@@ -40,11 +41,14 @@ private struct PreferredLanguagesWriter {
   }
 }
 
-private let subscribedRecommendation = RecommendedChannel(
-  name: "Alice",
-  channel_id: "alice",
-  instance: "peertube.example",
-  primary_language: "en"
+private let subscribedRecommendation = ChannelRecommendation(
+  channel: TubeSDK.VideoChannel(
+    name: "alice",
+    host: "peertube.example",
+    displayName: "Alice"
+  ),
+  primaryLanguage: "en",
+  category: "Activism"
 )
 
 private final class DismissRecorder: @unchecked Sendable {
@@ -61,6 +65,23 @@ private final class DismissRecorder: @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     return count
+  }
+}
+
+private final class RequestedLanguagesRecorder: @unchecked Sendable {
+  private let lock = NSLock()
+  private var recorded: [[Locale.Language]] = []
+
+  func record(_ languages: [Locale.Language]) {
+    lock.lock()
+    defer { lock.unlock() }
+    recorded.append(languages)
+  }
+
+  var first: [Locale.Language]? {
+    lock.lock()
+    defer { lock.unlock() }
+    return recorded.first
   }
 }
 
@@ -98,7 +119,7 @@ struct OnboardingTests {
       $0.onboardingStep = .recommendedChannels
       $0.nextButton.variant = .finish
     }
-    await store.receive(\.recommendedChannels.saveChannelRecommendations, Set<RecommendedChannel>())
+    await store.receive(\.recommendedChannels.saveChannelRecommendations, [ChannelRecommendation]())
     {
       $0.recommendedChannels.loading = false
     }
@@ -624,7 +645,7 @@ extension BaseSuite {
         $0.nextButton.variant = .finish
       }
       await store.receive(
-        \.recommendedChannels.saveChannelRecommendations, Set<RecommendedChannel>()
+        \.recommendedChannels.saveChannelRecommendations, [ChannelRecommendation]()
       ) {
         $0.recommendedChannels.loading = false
       }
@@ -778,9 +799,117 @@ extension BaseSuite {
       #expect(state.hasChannels == false)
     }
 
+    @Test func channelsResponseDecodesHighlightedAndRecommended() throws {
+      let json = """
+        {
+          "highlighted": [
+            {
+              "channel": {
+                "id": 1,
+                "name": "highlighted",
+                "host": "peertube.example",
+                "displayName": "Highlighted"
+              },
+              "primaryLanguage": "en",
+              "category": "Art"
+            }
+          ],
+          "recommended": [
+            {
+              "channel": {
+                "id": 2,
+                "name": "alice",
+                "host": "peertube.example",
+                "displayName": "Alice",
+                "followersCount": 880,
+                "createdAt": "2026-02-19T00:46:37.338Z",
+                "updatedAt": "2026-12-09T14:26:58.536Z",
+                "avatars": [
+                  {
+                    "fileUrl": "https://peertube.example/avatars/alice-48.jpg",
+                    "width": 48,
+                    "height": 48,
+                    "path": null,
+                    "createdAt": "2026-02-22T13:19:37.562Z",
+                    "updatedAt": "2026-12-07T13:09:04.769Z"
+                  }
+                ],
+                "banners": [
+                  {
+                    "fileUrl": "https://peertube.example/banners/alice.jpg",
+                    "width": 1920,
+                    "height": 317,
+                    "path": "/lazy-static/banners/alice.jpg"
+                  }
+                ]
+              },
+              "primaryLanguage": "de",
+              "category": "Activism"
+            },
+            {
+              "channel": {
+                "id": 3,
+                "name": "bob",
+                "host": "peertube.example",
+                "displayName": "Bob",
+                "avatars": [],
+                "banners": []
+              },
+              "primaryLanguage": null,
+              "category": "Art"
+            }
+          ]
+        }
+        """
+
+      let decoded = try TubeDecoder().decode(ChannelsResponse.self, from: Data(json.utf8))
+
+      #expect(decoded.highlighted.first?.channel.name == "highlighted")
+      #expect(decoded.recommended.count == 2)
+      #expect(decoded.recommended.first?.channel.name == "alice")
+      #expect(decoded.recommended.first?.channel.host == "peertube.example")
+      #expect(decoded.recommended.first?.channel.displayName == "Alice")
+      #expect(
+        decoded.recommended.first?.channel.avatars?.first?.fileUrl
+          == "https://peertube.example/avatars/alice-48.jpg")
+      #expect(
+        decoded.recommended.first?.channel.banners?.first?.fileUrl
+          == "https://peertube.example/banners/alice.jpg")
+      #expect(decoded.recommended.first?.channel.createdAt != nil)
+      #expect(decoded.recommended.first?.primaryLanguage == "de")
+      #expect(decoded.recommended.first?.category == "Activism")
+      #expect(decoded.recommended.last?.channel.avatars?.isEmpty == true)
+      #expect(decoded.recommended.last?.primaryLanguage == nil)
+      #expect(decoded.recommended.last?.category == "Art")
+    }
+
+    @Test func loadChannelRecommendationsPassesSelectedLanguages() async {
+      let recorder = RequestedLanguagesRecorder()
+      let selected = [
+        Locale.Language(identifier: "de-DE"),
+        Locale.Language(identifier: "en-GB"),
+      ]
+      var initialState = OnboardingRecommendedChannelsFeature.State()
+      initialState.$selectedLanguages.withLock { $0 = selected }
+
+      let store = TestStore(initialState: initialState) {
+        OnboardingRecommendedChannelsFeature()
+      } withDependencies: {
+        $0.channelDiscovery.getRecommendedChannels = { _, languages in
+          recorder.record(languages)
+          return []
+        }
+      }
+
+      await store.send(.loadChannelRecommendations)
+      await store.receive(\.saveChannelRecommendations, [ChannelRecommendation]())
+
+      #expect(recorder.first == selected)
+    }
+
     @Test func subscribingToRecommendedChannelPersistsFeedVisibleSubscription() async throws {
       let channel = subscribedRecommendation
-      let channelID = "\(channel.channel_id)@\(channel.instance)"
+      let channelID = "alice@peertube.example"
 
       let database = try appDatabase()
 
@@ -790,15 +919,15 @@ extension BaseSuite {
         OnboardingRecommendedChannelsFeature()
       } withDependencies: {
         $0.defaultDatabase = database
-        $0.channelRecommendations.getChannelRecommendations = { _ in [channel] }
-        $0.channelRecommendations.loadAvatar = { _, _ in nil }
+        $0.channelDiscovery.getRecommendedChannels = { _, _ in [channel] }
+        $0.channelDiscovery.loadAvatar = { _, _ in nil }
       }
       store.exhaustivity = .off
 
       await store.send(.loadChannelRecommendations)
       await store.receive(\.saveChannelRecommendations)
 
-      await store.send(.channels(.element(id: channel.id, action: .subscribeButtonTapped)))
+      await store.send(.channels(.element(id: channelID, action: .subscribeButtonTapped)))
       await store.finish()
 
       let subscriptionExists = try await database.read { db in

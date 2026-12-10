@@ -47,20 +47,37 @@ private actor AvatarURLCache {
 
 private let avatarURLCache = AvatarURLCache()
 
-/// Network work for channel recommendations lives behind a dependency so the
-/// reducers using it can be tested without hitting PeerSeek or PeerTube.
-struct ChannelRecommendationsClient {
+/// A recommended channel plus the category that surfaced it and its primary
+/// language (ISO code, e.g. "de"; nil when the service has none).
+struct ChannelRecommendation: Codable, Equatable {
+  let channel: TubeSDK.VideoChannel
+  let primaryLanguage: String?
+  let category: String?
+}
+
+/// Response of `GET /channels` on the recommendations service. `highlighted`
+/// is decoded but currently unused: it is reserved for a future highlighted
+/// `ChannelPreviewVariant`, which does not exist yet.
+struct ChannelsResponse: Codable {
+  let highlighted: [ChannelRecommendation]
+  let recommended: [ChannelRecommendation]
+}
+
+/// Network work for channel discovery lives behind a dependency so the
+/// reducers using it can be tested without hitting the recommendations
+/// service or PeerTube instances.
+struct ChannelDiscoveryClient {
   var getChannelPicks: @Sendable () async throws -> [RecommendedChannel]
-  var getChannelRecommendations:
-    @Sendable (Set<PeerSeekSDK.Category>) async throws -> Set<RecommendedChannel>
+  var getRecommendedChannels:
+    @Sendable (Set<PeerSeekSDK.Category>, [Locale.Language]) async throws -> [ChannelRecommendation]
   var loadAvatar: @Sendable (_ handle: String, _ instance: String) async -> String?
 }
 
-extension ChannelRecommendationsClient: DependencyKey {
+extension ChannelDiscoveryClient: DependencyKey {
   static let liveValue = Self(
     getChannelPicks: { try await fetchChannelPicks() },
-    getChannelRecommendations: { categories in
-      try await fetchChannelRecommendations(categories: categories)
+    getRecommendedChannels: { categories, languages in
+      try await fetchRecommendedChannels(categories: categories, languages: languages)
     },
     loadAvatar: { handle, instance in
       let key = "\(handle)@\(instance)"
@@ -87,26 +104,20 @@ extension ChannelRecommendationsClient: DependencyKey {
   /// instead of a test failure for accessing an unimplemented dependency.
   static let testValue = Self(
     getChannelPicks: { [] },
-    getChannelRecommendations: { _ in [] },
+    getRecommendedChannels: { _, _ in [] },
     loadAvatar: { _, _ in nil }
   )
 }
 
 extension DependencyValues {
-  var channelRecommendations: ChannelRecommendationsClient {
-    get { self[ChannelRecommendationsClient.self] }
-    set { self[ChannelRecommendationsClient.self] = newValue }
+  var channelDiscovery: ChannelDiscoveryClient {
+    get { self[ChannelDiscoveryClient.self] }
+    set { self[ChannelDiscoveryClient.self] = newValue }
   }
 }
 
 public func getChannelPicks() async throws -> [RecommendedChannel] {
   try await fetchChannelPicks()
-}
-
-public func getChannelRecommendations(
-  categories: Set<PeerSeekSDK.Category>
-) async throws -> Set<RecommendedChannel> {
-  try await fetchChannelRecommendations(categories: categories)
 }
 
 private func fetchChannelPicks() async throws -> [RecommendedChannel] {
@@ -130,66 +141,71 @@ private func fetchChannelPicks() async throws -> [RecommendedChannel] {
   return responseData.data.channels
 }
 
-private func fetchChannelRecommendations(
-  categories: Set<PeerSeekSDK.Category>
-) async throws -> Set<RecommendedChannel> {
-  print("Getting Channel Recommendations")
-
-  let peerSeekClient = PeerSeekClient()
-
-  // PeerSeek rate limits concurrent requests (HTTP 429), so search sequentially.
-  // One failing category must not discard the successful ones either.
-  var videos: [PeerSeekSDK.Video] = []
-  for category in categories {
-    do {
-      let results = try await searchWithRetry(client: peerSeekClient, category: category)
-      videos.append(contentsOf: results.sorted { $0.views > $1.views })
-    } catch {
-      print("Failed to load category \(category.rawValue): \(error)")
+/// Exact language ids to send for a selected language. The endpoint matches
+/// case-sensitively against stored PeerTube ids without locale expansion, so
+/// a regional selection contributes every plausible exact form ("en-GB"
+/// sends "en-GB" and "en"; "zh" also sends "zh-Hans"). Unmatched ids are
+/// harmless.
+private func languageIDs(for languages: [Locale.Language]) -> [String] {
+  var ids: Set<String> = []
+  for language in languages {
+    ids.insert(language.minimalIdentifier)
+    if let code = language.languageCode?.identifier {
+      ids.insert(code)
+      if let script = language.script?.identifier, script != "Latn" {
+        ids.insert("\(code)-\(script)")
+      }
     }
   }
-
-  // PeerSeek returns videos, not channels — keep one entry per channel.
-  var channelsById: [String: RecommendedChannel] = [:]
-  for video in videos {
-    let channel = RecommendedChannel(
-      name: video.channel,
-      channel_id: video.channelHandle,
-      instance: video.instance,
-      primary_language: video.language?.rawValue ?? "",
-      avatarUrl: nil,
-      primaryCategory: video.category.rawValue
-    )
-    if channelsById[channel.id] == nil {
-      channelsById[channel.id] = channel
-    }
-  }
-
-  // Avatars are resolved lazily per visible row by ChannelPreviewFeature;
-  // doing it here would block the whole list on every channel's instance.
-  return Set(channelsById.values)
+  return ids.sorted()
 }
 
-/// PeerSeek answers bursts of searches with HTTP 429. Back off and retry a few
-/// times rather than dropping the whole category.
-private func searchWithRetry(
-  client: PeerSeekClient,
-  category: PeerSeekSDK.Category
-) async throws -> [PeerSeekSDK.Video] {
-  let backoffs: [Duration] = [.seconds(1), .seconds(2), .seconds(4)]
-  var attempt = 0
+private func fetchRecommendedChannels(
+  categories: Set<PeerSeekSDK.Category>,
+  languages: [Locale.Language]
+) async throws -> [ChannelRecommendation] {
+  // Neither topics nor languages selected means no recommendations. Sending
+  // no filters at all would return the endpoint's default picks, which does
+  // not match the onboarding semantics.
+  guard !categories.isEmpty || !languages.isEmpty else { return [] }
 
-  while true {
-    do {
-      return try await client.search(q: "", category: category)
-    } catch let error as SeekError {
-      guard case .invalidResponse(let statusCode) = error,
-        statusCode == 429,
-        attempt < backoffs.count
-      else { throw error }
-
-      try await Task.sleep(for: backoffs[attempt])
-      attempt += 1
-    }
+  var queryItems: [URLQueryItem] = []
+  if !categories.isEmpty {
+    queryItems.append(
+      URLQueryItem(
+        name: "categories",
+        value: categories.map(\.rawValue).sorted().joined(separator: ",")
+      )
+    )
   }
+  let languageIDs = languageIDs(for: languages)
+  if !languageIDs.isEmpty {
+    queryItems.append(
+      URLQueryItem(name: "languages", value: languageIDs.joined(separator: ","))
+    )
+  }
+
+  var components = URLComponents()
+  components.scheme = "https"
+  components.host = "recommendations.woven.design"
+  components.path = "/channels"
+  components.queryItems = queryItems
+
+  guard let url = components.url else {
+    throw URLError(.badURL)
+  }
+
+  let (data, response) = try await URLSession.shared.data(from: url)
+
+  guard let httpResponse = response as? HTTPURLResponse,
+    (200...299).contains(httpResponse.statusCode)
+  else {
+    throw URLError(.badServerResponse)
+  }
+
+  // `highlighted` is decoded as part of the response but intentionally not
+  // returned yet: there is no highlighted ChannelPreviewVariant to show it in.
+  let decoded = try TubeDecoder().decode(ChannelsResponse.self, from: data)
+
+  return decoded.recommended
 }

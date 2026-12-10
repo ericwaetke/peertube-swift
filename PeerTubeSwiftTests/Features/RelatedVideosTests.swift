@@ -192,7 +192,7 @@ extension BaseSuite {
         RelatedVideosFeature()
       } withDependencies: {
         try! $0.bootstrapDatabase()
-        $0.channelRecommendations.loadAvatar = { handle, host in
+        $0.channelDiscovery.loadAvatar = { handle, host in
           spy.recordAvatar(handle: handle, host: host)
           return avatarURL
         }
@@ -244,7 +244,7 @@ extension BaseSuite {
         RelatedVideosFeature()
       } withDependencies: {
         try! $0.bootstrapDatabase()
-        $0.channelRecommendations.loadAvatar = { handle, host in
+        $0.channelDiscovery.loadAvatar = { handle, host in
           spy.recordAvatar(handle: handle, host: host)
           return nil
         }
