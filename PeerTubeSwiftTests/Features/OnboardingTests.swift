@@ -41,6 +41,15 @@ private struct PreferredLanguagesWriter {
   }
 }
 
+private struct SharedFailingClientWriter {
+  @Shared(.inMemory("client")) var client: TubeSDKClient = try! TubeSDKClient(
+    scheme: "https", host: "peertube.wtf")
+
+  func write(_ client: TubeSDKClient) {
+    self.$client.withLock { $0 = client }
+  }
+}
+
 private let subscribedRecommendation = ChannelRecommendation(
   channel: TubeSDK.VideoChannel(
     name: "alice",
@@ -1017,6 +1026,60 @@ extension BaseSuite {
       #expect(store.state.channelDetails?.host == host)
       #expect(store.state.channelDetails?.instance?.host == host)
       #expect(store.state.channelDetails?.channelName == "Alice")
+    }
+
+    @Test func channelSheetLoadsExistingSubscriptionState() async throws {
+      let database = try appDatabase()
+      try await database.write { db in
+        try db.execute(
+          sql: """
+            INSERT INTO "instances" ("host", "scheme") VALUES ('peertube.example', 'https');
+            INSERT INTO "videoChannels" ("id", "name", "instanceID")
+              VALUES ('alice@peertube.example', 'Alice', 'peertube.example');
+            INSERT INTO "peertubeSubscriptions" ("channelID", "notifyOnNewVideo")
+              VALUES ('alice@peertube.example', 1);
+            """)
+      }
+
+      let storage = InMemoryStorage()
+      let failingTransport = TubeTransport { _ in
+        throw URLError(.badServerResponse)
+      }
+      let failingClient = try TubeSDKClient(
+        scheme: "https", host: "peertube.wtf", token: nil, transport: failingTransport)
+
+      let store = TestStore(
+        initialState: {
+          SharedFailingClientWriter().write(failingClient)
+          return OnboardingRecommendedChannelsFeature.State()
+        }()
+      ) {
+        OnboardingRecommendedChannelsFeature()
+      } withDependencies: {
+        $0.defaultDatabase = database
+        $0.defaultInMemoryStorage = storage
+        $0.channelDiscovery.getRecommendedChannels = { _, _ in [subscribedRecommendation] }
+        $0.peertubeOrchestrator.syncInstanceInfo = { host, _ in
+          Instance(host: host, scheme: "https")
+        }
+      }
+      store.exhaustivity = .off
+
+      await store.send(.loadChannelRecommendations)
+      await store.receive(\.saveChannelRecommendations)
+      await store.send(
+        .channelTapped(host: "peertube.example", channel: subscribedRecommendation.channel))
+      await store.receive(
+        \.channelDetails.presented.channelPreview.subscriptionStateLoaded,
+        timeout: .seconds(15))
+
+      #expect(store.state.channelDetails?.channelPreview.isSubscribedToChannel == true)
+
+      await store.receive(
+        \.channelDetails.presented.channelPreview.notificationBell.setToggleState, true,
+        timeout: .seconds(15))
+
+      #expect(store.state.channelDetails?.channelPreview.notificationBell.isOn == true)
     }
   }
 }

@@ -5,6 +5,8 @@
 
 import ComposableArchitecture
 import Foundation
+import GRDB
+import SQLiteData
 import Testing
 import TubeSDK
 
@@ -227,6 +229,62 @@ extension BaseSuite {
       #expect(recorder.requests.count == 2)
       #expect(store.state.apiClient.instance.host == "peertube.wtf")
       #expect(store.state.videos.isEmpty)
+    }
+
+    @Test func loadChannelFromRowLoadsSubscriptionStateIntoChannelPreview() async throws {
+      let remoteHost = "remote.example"
+      let database = try appDatabase()
+      try await database.write { db in
+        try db.execute(
+          sql: """
+            INSERT INTO "instances" ("host", "scheme") VALUES ('remote.example', 'https');
+            INSERT INTO "videoChannels" ("id", "name", "instanceID")
+              VALUES ('alice@remote.example', 'Alice', 'remote.example');
+            INSERT INTO "peertubeSubscriptions" ("channelID", "notifyOnNewVideo")
+              VALUES ('alice@remote.example', 1);
+            """)
+      }
+
+      let failingTransport = TubeTransport { _ in
+        throw URLError(.badServerResponse)
+      }
+
+      var state = VideoChannelFeature.State(host: remoteHost)
+      state.apiClient = try! TubeSDKClient(
+        scheme: "https", host: "peertube.wtf", token: nil, transport: failingTransport
+      )
+      state.remoteClient = try! TubeSDKClient(
+        scheme: "https", host: remoteHost, token: nil, transport: failingTransport
+      )
+      state.channelPreview.$client.withLock {
+        $0 = try! TubeSDKClient(
+          scheme: "https", host: "peertube.wtf", token: nil, transport: failingTransport)
+      }
+
+      let store = TestStore(initialState: state) {
+        VideoChannelFeature()
+      } withDependencies: {
+        $0.defaultDatabase = database
+        $0.defaultInMemoryStorage = InMemoryStorage()
+        $0.peertubeOrchestrator.syncInstanceInfo = { host, _ in
+          Instance(host: host, scheme: "https")
+        }
+      }
+      store.exhaustivity = .off
+
+      await store.send(
+        .loadChannelFromRow(
+          channelId: "alice@\(remoteHost)", channelName: "Alice", avatarUrl: nil,
+          bannerUrl: nil, description: nil, host: remoteHost))
+      await store.receive(\.channelDetailsLoaded)
+      await store.receive(\.channelPreview.subscriptionStateLoaded)
+
+      #expect(store.state.channelPreview.isSubscribedToChannel == true)
+
+      await store.receive(\.channelPreview.notificationBell.setToggleState, true)
+      await store.finish()
+
+      #expect(store.state.channelPreview.notificationBell.isOn == true)
     }
   }
 }
