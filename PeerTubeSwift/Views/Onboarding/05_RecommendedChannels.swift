@@ -102,7 +102,12 @@ struct OnboardingRecommendedChannelsFeature {
           rows.append(Self.rowState(for: recommendation, channelID: channelID))
         }
         state.channels = IdentifiedArrayOf(uniqueElements: rows)
-        return .none
+        let loadEffects = rows.compactMap { row -> Effect<Action>? in
+          guard let channel = row.videoChannel else { return nil }
+          return .send(
+            .channels(.element(id: row.channelID, action: .loadChannelPreview(channel))))
+        }
+        return loadEffects.isEmpty ? .none : .merge(loadEffects)
       case .channels:
         return .none
 

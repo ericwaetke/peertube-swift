@@ -123,22 +123,21 @@ struct ChannelPreviewFeature {
           }
 
           // Load subscription state
+          var localIsSubscribed = false
           var localNotificationState = false
           if let subscription = try? await database.read({ db in
             try PeertubeSubscription.where { $0.channelID.eq(channelId) }.fetchOne(db)
           }) {
+            localIsSubscribed = true
             localNotificationState = subscription.notifyOnNewVideo
           }
 
           if client.currentToken != nil {
-            if let isSubscribed = try? await client.checkSubscription(channelUri: channelId) {
-              await send(.subscriptionStateLoaded(isSubscribed, localNotificationState))
-            }
+            let isSubscribed = try? await client.checkSubscription(channelUri: channelId)
+            await send(
+              .subscriptionStateLoaded(isSubscribed ?? localIsSubscribed, localNotificationState))
           } else {
-            let hasLocalSub = try? await database.read { db in
-              try PeertubeSubscription.where { $0.channelID.eq(channelId) }.fetchOne(db) != nil
-            }
-            await send(.subscriptionStateLoaded(hasLocalSub ?? false, localNotificationState))
+            await send(.subscriptionStateLoaded(localIsSubscribed, localNotificationState))
           }
         }
 

@@ -5,6 +5,8 @@
 
 import ComposableArchitecture
 import Foundation
+import GRDB
+import SQLiteData
 import Testing
 import TubeSDK
 
@@ -127,6 +129,75 @@ extension BaseSuite {
 
       #expect(store.state.videoChannel?.avatars?.first?.fileUrl == nil)
       #expect(store.state.userBadge.avatarUrl == nil)
+    }
+  }
+
+  @MainActor
+  @Suite struct ChannelPreviewSubscriptionTests {
+    @Test func loadChannelPreviewFallsBackToLocalSubscriptionWhenRemoteCheckFails() async throws {
+      let database = try appDatabase()
+      try await database.write { db in
+        try db.execute(
+          sql: """
+            INSERT INTO "instances" ("host", "scheme") VALUES ('peertube.wtf', 'https');
+            INSERT INTO "videoChannels" ("id", "name", "instanceID")
+              VALUES ('gronkh@peertube.wtf', 'Gronkh', 'peertube.wtf');
+            INSERT INTO "peertubeSubscriptions" ("channelID", "notifyOnNewVideo")
+              VALUES ('gronkh@peertube.wtf', 1);
+            """)
+      }
+
+      let seeded = try await database.read { db in
+        try Row.fetchOne(
+          db, sql: "SELECT 1 FROM peertubeSubscriptions WHERE channelID = 'gronkh@peertube.wtf'")
+      }
+      #expect(seeded != nil)
+
+      let failingTransport = TubeTransport { _ in
+        throw URLError(.badServerResponse)
+      }
+      let channel = TubeSDK.VideoChannel(
+        name: "gronkh",
+        host: "peertube.wtf",
+        displayName: "Gronkh"
+      )
+
+      let store = TestStore(
+        initialState: {
+          var state = previewState()
+          state.$client.withLock {
+            $0 = try! TubeSDKClient(
+              scheme: "https", host: "peertube.wtf",
+              token: OAuthToken(
+                accessToken: "access-token", refreshToken: "refresh-token",
+                tokenType: "Bearer", expiresIn: 3600),
+              transport: failingTransport)
+          }
+          return state
+        }()
+      ) {
+        ChannelPreviewFeature()
+      } withDependencies: {
+        $0.defaultDatabase = database
+        $0.defaultInMemoryStorage = InMemoryStorage()
+        $0.peertubeOrchestrator.syncInstanceInfo = { host, _ in
+          Instance(host: host, scheme: "https")
+        }
+      }
+      store.exhaustivity = .off
+      #expect(store.state.client.currentToken != nil)
+
+      await store.send(.loadChannelPreview(channel))
+      await store.receive(\.notificationBell.setChannelId, "gronkh@peertube.wtf")
+      await store.receive(\.instanceLoaded)
+      await store.receive(\.subscriptionStateLoaded)
+
+      #expect(store.state.isSubscribedToChannel == true)
+
+      await store.receive(\.notificationBell.setToggleState, true)
+      await store.finish()
+
+      #expect(store.state.notificationBell.isOn == true)
     }
   }
 }

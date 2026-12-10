@@ -923,6 +923,9 @@ extension BaseSuite {
         $0.defaultDatabase = database
         $0.channelDiscovery.getRecommendedChannels = { _, _ in [channel] }
         $0.channelDiscovery.loadAvatar = { _, _ in nil }
+        $0.peertubeOrchestrator.syncInstanceInfo = { host, _ in
+          Instance(host: host, scheme: "https")
+        }
       }
       store.exhaustivity = .off
 
@@ -949,6 +952,41 @@ extension BaseSuite {
         ) != nil
       }
       #expect(channelExists)
+    }
+
+    @Test func savingRecommendationsLoadsExistingSubscriptionState() async throws {
+      let database = try appDatabase()
+      try await database.write { db in
+        try db.execute(
+          sql: """
+            INSERT INTO "instances" ("host", "scheme") VALUES ('peertube.example', 'https');
+            INSERT INTO "videoChannels" ("id", "name", "instanceID")
+              VALUES ('alice@peertube.example', 'Alice', 'peertube.example');
+            INSERT INTO "peertubeSubscriptions" ("channelID", "notifyOnNewVideo")
+              VALUES ('alice@peertube.example', 1);
+            """)
+      }
+
+      let store = TestStore(
+        initialState: OnboardingRecommendedChannelsFeature.State()
+      ) {
+        OnboardingRecommendedChannelsFeature()
+      } withDependencies: {
+        $0.defaultDatabase = database
+        $0.defaultInMemoryStorage = InMemoryStorage()
+        $0.channelDiscovery.getRecommendedChannels = { _, _ in [subscribedRecommendation] }
+        $0.peertubeOrchestrator.syncInstanceInfo = { host, _ in
+          Instance(host: host, scheme: "https")
+        }
+      }
+      store.exhaustivity = .off
+
+      await store.send(.loadChannelRecommendations)
+      await store.receive(\.saveChannelRecommendations)
+      await store.receive(\.channels[id: "alice@peertube.example"].subscriptionStateLoaded)
+      await store.receive(
+        \.channels[id: "alice@peertube.example"].notificationBell.setToggleState, true)
+      await store.finish()
     }
 
     @Test func channelTappedLoadsChannelByNameAtHost() async {
