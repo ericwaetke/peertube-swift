@@ -901,8 +901,10 @@ extension BaseSuite {
         }
       }
 
-      await store.send(.loadChannelRecommendations)
-      await store.receive(\.saveChannelRecommendations, [ChannelRecommendation]())
+      await store.send(.loadChannelRecommendations) { $0.loading = true }
+      await store.receive(\.saveChannelRecommendations, [ChannelRecommendation]()) {
+        $0.loading = false
+      }
 
       #expect(recorder.first == selected)
     }
@@ -947,6 +949,36 @@ extension BaseSuite {
         ) != nil
       }
       #expect(channelExists)
+    }
+
+    @Test func channelTappedLoadsChannelByNameAtHost() async {
+      let host = "peertube.example"
+      let avatarUrl = "https://peertube.example/avatars/alice.jpg"
+      let bannerUrl = "https://peertube.example/banners/alice.jpg"
+      let channel = TubeSDK.VideoChannel(
+        id: 2,
+        name: "alice",
+        avatars: [TubeSDK.ActorImage(fileUrl: avatarUrl)],
+        host: host,
+        displayName: "Alice",
+        description: "Alice's channel",
+        banners: [TubeSDK.ActorImage(fileUrl: bannerUrl)]
+      )
+
+      let store = TestStore(
+        initialState: OnboardingRecommendedChannelsFeature.State()
+      ) {
+        OnboardingRecommendedChannelsFeature()
+      } withDependencies: {
+        $0.defaultInMemoryStorage = InMemoryStorage()
+      }
+      store.exhaustivity = .off
+
+      await store.send(.channelTapped(host: host, channel: channel))
+
+      #expect(store.state.channelDetails?.host == host)
+      #expect(store.state.channelDetails?.instance?.host == host)
+      #expect(store.state.channelDetails?.channelName == "Alice")
     }
   }
 }

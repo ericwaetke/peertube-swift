@@ -433,6 +433,10 @@ struct OnboardingView: View {
 }
 
 #Preview("With Login") {
+  let _ = prepareDependencies {
+    try! $0.bootstrapDatabase()
+  }
+
   OnboardingView(
     store: Store(
       initialState: OnboardingFeature.State(
@@ -452,6 +456,10 @@ struct OnboardingView: View {
 }
 
 #Preview("Without Login") {
+  let _ = prepareDependencies {
+    try! $0.bootstrapDatabase()
+  }
+
   OnboardingView(
     store: Store(
       initialState: OnboardingFeature.State(
