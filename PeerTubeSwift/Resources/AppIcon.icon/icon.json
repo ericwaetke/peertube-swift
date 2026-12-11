@@ -1,22 +1,28 @@
 {
-  "fill" : {
-    "automatic-gradient" : "extended-srgb:0.00000,0.47843,1.00000,1.00000"
-  },
+  "fill-specializations" : [
+    {
+      "value" : {
+        "automatic-gradient" : "extended-srgb:0.34510,0.33725,0.83922,1.00000"
+      }
+    },
+    {
+      "appearance" : "dark",
+      "value" : "system-dark"
+    }
+  ],
   "groups" : [
     {
+      "blur-material" : null,
       "layers" : [
         {
-          "fill" : {
-            "solid" : "extended-gray:1.00000,1.00000"
-          },
-          "image-name" : "peertube-rounded.svg",
-          "name" : "peertube-rounded",
-          "opacity" : 0.8,
+          "glass" : false,
+          "image-name" : "63c1ca7b9fff1e0d06412578dd006f05ba6f5f3f.jpg",
+          "name" : "63c1ca7b9fff1e0d06412578dd006f05ba6f5f3f",
           "position" : {
-            "scale" : 1.83,
+            "scale" : 0.97,
             "translation-in-points" : [
-              80.03872570775457,
-              0.8347204401015915
+              0,
+              0
             ]
           }
         }
@@ -25,6 +31,7 @@
         "kind" : "neutral",
         "opacity" : 0.5
       },
+      "specular" : true,
       "translucency" : {
         "enabled" : true,
         "value" : 0.5

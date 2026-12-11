@@ -54,6 +54,17 @@ enum RiverButtonLargeType {
 
 struct RiverButtonLarge: ButtonStyle {
   let type: RiverButtonLargeType
+  let foregroundStyle: Color
+
+  init(type: RiverButtonLargeType) {
+    self.type = type
+    self.foregroundStyle = type.foregroundStyle
+  }
+
+  init(type: RiverButtonLargeType, foregroundStyle: Color) {
+    self.type = type
+    self.foregroundStyle = foregroundStyle
+  }
 
   @Environment(\.isEnabled) private var isEnabled
 
@@ -64,7 +75,7 @@ struct RiverButtonLarge: ButtonStyle {
       .padding(.horizontal, 20)
       .padding(.vertical, 4)
       .frame(height: 52)
-      .foregroundStyle(type.foregroundStyle)
+      .foregroundStyle(foregroundStyle)
       .clipShape(Capsule())
       .background {
         Capsule()
@@ -370,6 +381,8 @@ struct RiverButtonToggle: ButtonStyle {
             Button("Plain Disabled") {}
               .buttonStyle(RiverButtonLarge(type: .plain))
               .disabled(true)
+            Button("red") {}
+              .buttonStyle(RiverButtonLarge(type: .plain, foregroundStyle: .red))
           }
         }
         .padding()

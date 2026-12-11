@@ -56,15 +56,23 @@ struct OnboardingLaunchScreenView: View {
     VStack {
       Text("Powered by PeerTube")
         .font(CustomFont.inclusiveSansSemiBold.swiftUIFont(size: 11, relativeTo: .caption2))
-        .foregroundStyle(Color.Label.secondary)
+        .foregroundStyle(Color.Label.inverted)
 
       Spacer()
 
       headlineArea
+        .padding(.top, 200)
 
       Spacer()
 
       actionArea
+    }
+    .background {
+      Image("onboarding-background")
+        .resizable()
+        .aspectRatio(contentMode: .fill)
+        .containerRelativeFrame(.horizontal)
+        .ignoresSafeArea()
     }
 
     .sheet(item: $store.scope(state: \.whatIsPeertube, action: \.whatIsPeertube)) {
@@ -82,13 +90,13 @@ struct OnboardingLaunchScreenView: View {
       Text("River")
         .textCase(.uppercase)
         .font(CustomFont.fjallaOne.swiftUIFont(size: 79, relativeTo: .headline))
-        .foregroundStyle(Color.Label.primary)
+        .foregroundStyle(Color.Label.inverted)
 
       Text("Stream Videos Independent of the Tech Giants")
         .textCase(.uppercase)
         .font(CustomFont.fjallaOne.swiftUIFont(size: 28, relativeTo: .title))
         .multilineTextAlignment(.center)
-        .foregroundStyle(Color.Label.primary)
+        .foregroundStyle(Color.Label.inverted)
     }
     .padding()
   }
@@ -109,7 +117,7 @@ struct OnboardingLaunchScreenView: View {
       Button("What’s Peertube?") {
         store.send(.infoButtonTapped)
       }
-      .buttonStyle(RiverButtonLarge(type: .plain))
+      .buttonStyle(RiverButtonLarge(type: .plain, foregroundStyle: Color.Label.inverted))
     }
   }
 }
