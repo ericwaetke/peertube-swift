@@ -98,6 +98,7 @@ struct RiverButtonLarge: ButtonStyle {
 
         }
       }
+      .colorEffect(ShaderLibrary.grain())
       .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
@@ -182,6 +183,7 @@ struct RiverButtonToolbar: ButtonStyle {
             .stroke(Color.Border.primary, lineWidth: 0.3)
         }
       }
+      .colorEffect(ShaderLibrary.grain())
       .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
@@ -256,6 +258,7 @@ struct RiverButtonSmall: ButtonStyle {
             .stroke(Color.Border.primary, lineWidth: 0.3)
         }
       }
+      .colorEffect(ShaderLibrary.grain())
       .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
@@ -322,6 +325,7 @@ struct RiverButtonToggle: ButtonStyle {
         Capsule()
           .stroke(Color.Border.primary, lineWidth: 0.3)
       }
+      .colorEffect(ShaderLibrary.grain())
       .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
