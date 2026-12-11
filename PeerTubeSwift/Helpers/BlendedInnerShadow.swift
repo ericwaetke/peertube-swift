@@ -12,12 +12,17 @@ struct BlendedInnerShadow<S: Shape>: ViewModifier {
   let neutral: Color
   let shadow: ShadowStyle
   let blendMode: BlendMode
+  let enabled: Bool
 
   func body(content: Content) -> some View {
-    content.overlay {
-      shape
-        .fill(neutral.shadow(shadow))
-        .blendMode(blendMode)
+    if enabled {
+      content.overlay {
+        shape
+          .fill(neutral.shadow(shadow))
+          .blendMode(blendMode)
+      }
+    } else {
+      content
     }
   }
 }
@@ -30,7 +35,8 @@ extension View {
         shape: Capsule(),
         neutral: .black,
         shadow: .inner(color: .white.opacity(enabled ? opacity : 0), radius: radius, y: y),
-        blendMode: .plusLighter
+        blendMode: .plusLighter,
+        enabled: enabled
       )
     )
   }
@@ -42,7 +48,8 @@ extension View {
         shape: Capsule(),
         neutral: .white,
         shadow: .inner(color: .black.opacity(enabled ? opacity : 0), radius: radius, y: y),
-        blendMode: .plusDarker
+        blendMode: .plusDarker,
+        enabled: enabled
       )
     )
   }

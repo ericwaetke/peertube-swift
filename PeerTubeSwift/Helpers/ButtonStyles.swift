@@ -98,6 +98,7 @@ struct RiverButtonLarge: ButtonStyle {
 
         }
       }
+      .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
   }
@@ -181,6 +182,7 @@ struct RiverButtonToolbar: ButtonStyle {
             .stroke(Color.Border.primary, lineWidth: 0.3)
         }
       }
+      .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
   }
@@ -254,6 +256,7 @@ struct RiverButtonSmall: ButtonStyle {
             .stroke(Color.Border.primary, lineWidth: 0.3)
         }
       }
+      .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
   }
@@ -319,6 +322,7 @@ struct RiverButtonToggle: ButtonStyle {
         Capsule()
           .stroke(Color.Border.primary, lineWidth: 0.3)
       }
+      .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
   }
@@ -329,14 +333,33 @@ struct RiverButtonToggle: ButtonStyle {
 }
 
 #Preview {
+  @Previewable @State var primaryButtonVisible = true
+  @Previewable @State var toolbarButtonVisible = true
+  @Previewable @State var smallButtonVisible = true
+
   ScrollView {
     HStack {
       VStack {
         VStack(alignment: .leading, spacing: 24) {
           Text("River Button Large").font(.headline)
           HStack {
-            Button("Primary") {}
+            if primaryButtonVisible {
+              Button("Primary") {
+                Task {
+                  withAnimation {
+                    primaryButtonVisible = false
+                  }
+
+                  try await Task.sleep(for: .seconds(1))
+
+                  withAnimation {
+                    primaryButtonVisible = true
+                  }
+                }
+              }
               .buttonStyle(RiverButtonLarge(type: .primary))
+              .transition(.offset(y: 50).combined(with: .blurReplace))
+            }
             Button {
             } label: {
               Image(systemName: "ellipsis")
@@ -390,8 +413,23 @@ struct RiverButtonToggle: ButtonStyle {
         VStack(alignment: .leading, spacing: 24) {
           Text("River Button Toolbar").font(.headline)
           HStack {
-            Button("Primary") {}
+            if toolbarButtonVisible {
+              Button("Primary") {
+                Task {
+                  withAnimation {
+                    toolbarButtonVisible = false
+                  }
+
+                  try await Task.sleep(for: .seconds(1))
+
+                  withAnimation {
+                    toolbarButtonVisible = true
+                  }
+                }
+              }
               .buttonStyle(RiverButtonToolbar(type: .primary))
+              .transition(.offset(y: 50).combined(with: .blurReplace))
+            }
             Button {
             } label: {
               Image(systemName: "ellipsis")
@@ -431,8 +469,23 @@ struct RiverButtonToggle: ButtonStyle {
         VStack(alignment: .leading, spacing: 24) {
           Text("River Button Small").font(.headline)
           HStack {
-            Button("Primary") {}
+            if smallButtonVisible {
+              Button("Primary") {
+                Task {
+                  withAnimation {
+                    smallButtonVisible = false
+                  }
+
+                  try await Task.sleep(for: .seconds(1))
+
+                  withAnimation {
+                    smallButtonVisible = true
+                  }
+                }
+              }
               .buttonStyle(RiverButtonSmall(type: .primary))
+              .transition(.offset(y: 50).combined(with: .blurReplace))
+            }
             Button {
             } label: {
               Image(systemName: "ellipsis")
