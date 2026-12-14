@@ -38,9 +38,9 @@ enum OnboardingStep {
   var headline: String? {
     switch self {
     case .preferedLanguage:
-      "Select your Prefered Languages"
+      "Select your\nPrefered Languages"
     case .topics:
-      "What topics are you interested in?"
+      "What topics are you\ninterested in?"
     case .recommendedChannels:
       "Which Creators Do You Find Interesting?"
     default:
@@ -89,7 +89,7 @@ enum OnboardingStep {
   }
 }
 
-let TOP_PADDING: CGFloat = 48
+let TOP_PADDING: CGFloat = 39
 
 @Reducer
 struct OnboardingFeature {
@@ -282,6 +282,28 @@ struct OnboardingFeature {
   }
 }
 
+struct HeaderBackground: ViewModifier {
+  func body(content: Content) -> some View {
+    content
+      .padding(.bottom, 12)
+      .padding(.horizontal, 16)
+      .background {
+        Rectangle()
+          .fill(Color.Backgrounds.card)
+          .ignoresSafeArea()
+          .overlay(Divider().background(Color.Border.primary), alignment: .bottom)
+      }
+  }
+}
+
+extension View {
+  func headerBackground() -> some View {
+    modifier(
+      HeaderBackground()
+    )
+  }
+}
+
 struct OnboardingView: View {
   @Bindable var store: StoreOf<OnboardingFeature>
 
@@ -298,11 +320,14 @@ struct OnboardingView: View {
             .containerRelativeFrame(.horizontal)
         }
 
-        VStack {
-          Text(OnboardingStep.preferedLanguage.headline ?? "")
-            .font(CustomFont.fjallaOne.swiftUIFont(size: 28, relativeTo: .title))
-            .lineLimit(2)
-            .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 0) {
+          HStack {
+            Text(OnboardingStep.preferedLanguage.headline ?? "")
+              .font(CustomFont.fjallaOne.swiftUIFont(size: 28, relativeTo: .title))
+              .lineLimit(2)
+            Spacer()
+          }
+          .headerBackground()
           OnboardingPreferedLanguageView(
             store: store.scope(\.preferedLanguage, action: \.preferedLanguage)
           )
@@ -310,10 +335,15 @@ struct OnboardingView: View {
         .containerRelativeFrame(.horizontal)
         .padding(.top, TOP_PADDING)
 
-        VStack {
-          Text(OnboardingStep.topics.headline ?? "")
-            .font(CustomFont.fjallaOne.swiftUIFont(size: 28, relativeTo: .title))
-            .lineLimit(2)
+        VStack(alignment: .leading, spacing: 0) {
+          HStack {
+            Text(OnboardingStep.topics.headline ?? "")
+              .font(CustomFont.fjallaOne.swiftUIFont(size: 28, relativeTo: .title))
+              .lineLimit(2)
+            Spacer()
+          }
+          .headerBackground()
+
           OnboardingTopicsView(
             store: store.scope(\.topics, action: \.topics)
           )
@@ -321,11 +351,14 @@ struct OnboardingView: View {
         .containerRelativeFrame(.horizontal)
         .padding(.top, TOP_PADDING)
 
-        VStack {
-          Text(OnboardingStep.recommendedChannels.headline ?? "")
-            .font(CustomFont.fjallaOne.swiftUIFont(size: 28, relativeTo: .title))
-            .lineLimit(2)
-            .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 0) {
+          HStack {
+            Text(OnboardingStep.recommendedChannels.headline ?? "")
+              .font(CustomFont.fjallaOne.swiftUIFont(size: 28, relativeTo: .title))
+              .lineLimit(2)
+            Spacer()
+          }
+          .headerBackground()
           OnboardingRecommendedChannelsView(
             store: store.scope(\.recommendedChannels, action: \.recommendedChannels)
           )
@@ -395,6 +428,12 @@ struct OnboardingView: View {
     .animation(.default, value: store.state.topics.selectedCategories.count)
     .padding()
     .padding(.bottom, 0)
+    .background {
+      Rectangle()
+        .fill(Color.Backgrounds.card)
+        .stroke(Color.Border.primary, lineWidth: 0.3)
+        .ignoresSafeArea()
+    }
     .containerRelativeFrame(.horizontal)
     .zIndex(2)
     .animation(.default, value: store.state.onboardingStep.backButtonVisible)
@@ -429,10 +468,11 @@ struct OnboardingView: View {
       .transition(.blurReplace)
     }
     .padding()
+    .background(Color.Backgrounds.card)
   }
 }
 
-#Preview("With Login") {
+#Preview("Categories") {
   let _ = prepareDependencies {
     try! $0.bootstrapDatabase()
   }
@@ -440,7 +480,7 @@ struct OnboardingView: View {
   OnboardingView(
     store: Store(
       initialState: OnboardingFeature.State(
-        onboardingStep: .launchScreen,
+        onboardingStep: .topics,
         onboardingStepCount: .withLogin,
         nextButton: O_NextButtonFeature.State(),
         launchScreen: OnboardingLaunchScreenFeature.State(),
