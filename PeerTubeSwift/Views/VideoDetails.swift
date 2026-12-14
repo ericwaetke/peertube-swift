@@ -272,7 +272,7 @@ struct VideoDetailsFeature {
           await send(.recommendedVideosLoaded(related))
           await send(.relatedVideos(.loadVideos(related)))
         } catch: { error, send in
-          await send(.recommendationsLoadFailed(error.localizedDescription))
+          await send(.recommendationsLoadFailed(String(describing: error)))
         }
       case .recommendedVideosLoaded(let recommendations):
         state.recommendedVideos = recommendations
