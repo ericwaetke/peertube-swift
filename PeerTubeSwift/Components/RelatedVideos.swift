@@ -20,6 +20,8 @@ struct RelatedVideosFeature {
   @ObservableState
   struct State: Equatable {
     var cards: IdentifiedArrayOf<VideoCardFeature.State> = []
+    var isLoading: Bool = false
+    var skeletonCardCount: Int = 3
 
     var requestedAvatars: Set<String> = []
     var requestedInstances: Set<String> = []
@@ -38,6 +40,7 @@ struct RelatedVideosFeature {
     Reduce { state, action in
       switch action {
       case .loadVideos(let videos):
+        state.isLoading = false
         state.requestedAvatars.removeAll()
         state.requestedInstances.removeAll()
         state.cards = IdentifiedArrayOf(
@@ -158,16 +161,23 @@ struct RelatedVideosView: View {
 
       ScrollView(.horizontal) {
         HStack(alignment: .top) {
-          ForEach(store.scope(state: \.cards, action: \.cards)) { cardStore in
-            VideoCardView(store: cardStore)
-              .frame(width: 280)
-              .task(id: cardStore.id) {
-                store.send(.loadMetadataIfNeeded(id: cardStore.id))
-              }
+          if store.isLoading && store.cards.isEmpty {
+            ForEach(0..<max(0, store.skeletonCardCount), id: \.self) { _ in
+              VideoCardSkeletonView(variant: .medium)
+                .frame(width: 280)
+            }
+          } else {
+            ForEach(store.scope(state: \.cards, action: \.cards)) { cardStore in
+              VideoCardView(store: cardStore)
+                .frame(width: 280)
+                .task(id: cardStore.id) {
+                  store.send(.loadMetadataIfNeeded(id: cardStore.id))
+                }
+            }
           }
         }
       }
-      .contentMargins(16)
+      .contentMargins(.horizontal, 16)
     }
   }
 }
@@ -175,7 +185,44 @@ struct RelatedVideosView: View {
 #Preview {
   RelatedVideosView(
     store: Store(
-      initialState: RelatedVideosFeature.State()
+      initialState: RelatedVideosFeature.State(
+        cards: [
+          VideoCardFeature.State(
+            variant: .medium,
+            id: "preview",
+            videoUUID: "preview-uuid",
+            videoName: "Sample Video",
+            videoThumbnailUrl: "https://picsum.photos/400/225",
+            videoDuration: 3600,
+            videoCurrentTime: nil,
+            videoPublishDate: Date().addingTimeInterval(-2_592_000),
+            videoViews: 420,
+            channelDisplayName: "Test Channel",
+            channelAvatarUrl: "https://picsum.photos/40",
+            channelId: "test@peertube.example.com",
+            channelDescription: nil,
+            instanceDisplayHost: "peertube.example.com",
+            instanceDisplayAvatarUrl: "https://picsum.photos/40",
+            userBadge: UserBadgeFeature.State(
+              variant: .tiny,
+              avatarUrl: "https://picsum.photos/40",
+              channelDisplayName: "Test Channel",
+              instanceDisplayName: "peertube.example.com",
+              instanceIconUrl: "https://picsum.photos/40"
+            ),
+            videoRow: nil
+          )
+        ]
+      )
+    ) {
+      RelatedVideosFeature()
+    })
+}
+
+#Preview("Loading") {
+  RelatedVideosView(
+    store: Store(
+      initialState: RelatedVideosFeature.State(isLoading: true)
     ) {
       RelatedVideosFeature()
     })
