@@ -94,9 +94,9 @@ struct CategoryCard: View {
           .rotationEffect(.degrees(-7))
       }
     }
-    .clipShape(.rect(cornerRadius: 20))
+    .clipShape(.rect(cornerRadius: 14))
     .background {
-      RoundedRectangle(cornerRadius: 20)
+      RoundedRectangle(cornerRadius: 14)
         .fill(categoryCardFill(color: data.color))
         .stroke(.separator, lineWidth: 0.3)
     }

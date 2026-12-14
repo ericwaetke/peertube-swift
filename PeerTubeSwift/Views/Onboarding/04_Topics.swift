@@ -27,15 +27,19 @@ struct OnboardingTopicsFeature {
       switch action {
       case .tappedOnCategoryCard(let category):
         if state.selectedCategories.contains(category) {
-          state.$selectedCategories.withLock {
-            $0.remove(category)
+          withAnimation {
+            state.$selectedCategories.withLock {
+              $0.remove(category)
+            }
           }
           return .run { _ in
             await UIImpactFeedbackGenerator(style: .soft).impactOccurred()
           }
         } else {
-          state.$selectedCategories.withLock {
-            $0.insert(category)
+          withAnimation {
+            state.$selectedCategories.withLock {
+              $0.insert(category)
+            }
           }
           return .run { _ in
             await UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -57,28 +61,38 @@ struct OnboardingTopicsView: View {
             .onTapGesture {
               store.send(.tappedOnCategoryCard(category))
             }
-            .overlay(alignment: .topLeading) {
-              ZStack {
-                Circle()
-                  .stroke(
-                    Color.Label.secondary,
-                    lineWidth: store.selectedCategories.contains(category) ? 0 : 1.5
-                  )
-                  .fill(
-                    store.selectedCategories.contains(category)
-                      ? Color.Label.action
-                      : Color(uiColor: .tertiaryLabel)
-                  )
-                  .frame(height: 22)
-                if store.selectedCategories.contains(category) {
-                  Image(systemName: "checkmark")
-                    .font(.system(size: 14.5))
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.white)
-                }
+            //            .overlay(alignment: .topLeading) {
+            //              ZStack {
+            //                Circle()
+            //                  .stroke(
+            //                    store.selectedCategories.contains(category)
+            //                      ? Color.Fill.primary
+            //                    : Color.Label.secondary,
+            //                    lineWidth: 1.5
+            //                  )
+            //                  .fill(
+            //                    store.selectedCategories.contains(category)
+            //                      ? Color.Fill.primary
+            //                      : Color(uiColor: .tertiaryLabel)
+            //                  )
+            //                  .frame(height: 22)
+            //                if store.selectedCategories.contains(category) {
+            //                  Image(systemName: "checkmark")
+            //                    .font(.system(size: 14.5))
+            //                    .fontWeight(.semibold)
+            //                    .foregroundStyle(.white)
+            //                }
+            //              }
+            //              .padding(12)
+            //            }
+            .overlay {
+              if store.selectedCategories.contains(category) {
+                RoundedRectangle(cornerRadius: 14)
+                  .inset(by: -4)
+                  .stroke(Color.Fill.primary, lineWidth: 3)
               }
-              .padding(12)
             }
+            .scaleEffect(store.selectedCategories.contains(category) ? 0.96 : 1)
         }
       }
       .padding()

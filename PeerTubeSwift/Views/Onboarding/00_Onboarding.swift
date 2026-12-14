@@ -379,10 +379,12 @@ struct OnboardingView: View {
     }
     .overlay(alignment: .bottom) {
       bottomBar
+        .ignoresSafeArea()
     }
     .background(Color.Backgrounds.base)
     .animation(.default, value: store.onboardingStep.onboardingHeaderVisible)
     .animation(.default, value: store.state.onboardingStep)
+    //    .ignoresSafeArea()
   }
 
   @ViewBuilder
@@ -396,22 +398,6 @@ struct OnboardingView: View {
         .transition(.offset(y: 50).combined(with: .blurReplace))
       }
       Spacer()
-      if store.onboardingStep == .topics && store.state.topics.selectedCategories.count > 0 {
-        Text("\(store.state.topics.selectedCategories.count) Selected")
-          .contentTransition(
-            .numericText(value: Double(store.state.topics.selectedCategories.count))
-          )
-          .foregroundStyle(Color.Label.primary)
-          .padding(.horizontal, 14)
-          .padding(.vertical, 6)
-          .background(
-            Capsule()
-              .fill(Color.Backgrounds.card)
-          )
-          .transition(.offset(y: 50).combined(with: .blurReplace))
-
-        Spacer()
-      }
       if store.onboardingStep.skipButtonVisible {
         Button {
           store.send(.skipButtonTapped)

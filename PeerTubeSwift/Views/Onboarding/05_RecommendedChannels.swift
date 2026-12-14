@@ -23,6 +23,7 @@ struct OnboardingRecommendedChannelsFeature {
       Locale.Language.defaultPreferredLanguages()
 
     var loading = false
+    var error: String? = nil
 
     var hasChannels: Bool { !channels.isEmpty }
 
@@ -32,7 +33,7 @@ struct OnboardingRecommendedChannelsFeature {
   enum Action {
     case loadChannelRecommendations
     case saveChannelRecommendations([ChannelRecommendation])
-    case recommendationsLoadingFailed
+    case recommendationsLoadingFailed(String)
     case channels(IdentifiedActionOf<ChannelPreviewFeature>)
 
     case channelDetails(PresentationAction<VideoChannelFeature.Action>)
@@ -80,11 +81,12 @@ struct OnboardingRecommendedChannelsFeature {
           } catch {
             // Leave the current list untouched if recommendations can't load.
             print("error loading channels: \(error)")
-            await send(.recommendationsLoadingFailed)
+            await send(.recommendationsLoadingFailed(error.localizedDescription))
           }
         }
-      case .recommendationsLoadingFailed:
+      case .recommendationsLoadingFailed(let error):
         state.loading = false
+        state.error = error
         return .none
       case .saveChannelRecommendations(let recommendations):
         state.loading = false
@@ -114,12 +116,6 @@ struct OnboardingRecommendedChannelsFeature {
       case .channelDetails:
         return .none
       case .channelTapped(let host, let channel):
-        // `channel.id` is the channel's numeric id on its own instance, not a
-        // usable identifier elsewhere. Load by "name@host" like every other
-        // entry point (`FeedNavigationFeature.navigateToChannel`): the fetch
-        // overwrites the recommendation payload's avatar/banner with the
-        // channel's authoritative data and falls back to the payload when the
-        // instance cannot be reached.
         guard let channel = channel,
           let channelName = channel.name
         else {
@@ -161,19 +157,22 @@ struct OnboardingRecommendedChannelsView: View {
     ScrollView {
       if store.loading {
         ProgressView()
-      }
-      LazyVStack {
-        ForEach(store.scope(state: \.channels, action: \.channels)) { row in
-          ChannelPreviewView(store: row)
-            .task(id: row.channelID) {
-              row.send(.loadAvatarIfNeeded)
-            }
-            .onTapGesture {
-              store.send(.channelTapped(host: row.host, channel: row.videoChannel))
-            }
+      } else if let error = store.error {
+        Text(error)
+      } else {
+        LazyVStack {
+          ForEach(store.scope(state: \.channels, action: \.channels)) { row in
+            ChannelPreviewView(store: row)
+              .task(id: row.channelID) {
+                row.send(.loadAvatarIfNeeded)
+              }
+              .onTapGesture {
+                store.send(.channelTapped(host: row.host, channel: row.videoChannel))
+              }
+          }
         }
+        .padding()
       }
-      .padding()
     }
     .sheet(item: $store.scope(state: \.channelDetails, action: \.channelDetails)) { store in
       VideoChannelView(store: store)
