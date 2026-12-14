@@ -87,6 +87,8 @@ struct RiverButtonLarge: ButtonStyle {
       }
       .topHighlight(opacity: 0.14, radius: 4, y: 2, enabled: type != .plain)
       .bottomShadow(opacity: 0.1, radius: 2, y: -1, enabled: type != .plain)
+      .compositingGroup()
+      .colorEffect(ShaderLibrary.grain())
       .overlay {
         if type != .plain {
           Capsule()
@@ -95,11 +97,10 @@ struct RiverButtonLarge: ButtonStyle {
 
             )
             .stroke(Color.Border.primary, lineWidth: 0.3)
+            .blendMode(.normal)
 
         }
       }
-      .colorEffect(ShaderLibrary.grain())
-      .compositingGroup()
       .opacity(isEnabled ? 1 : 0.4)
       .animation(.easeInOut(duration: 0.15), value: isEnabled)
   }

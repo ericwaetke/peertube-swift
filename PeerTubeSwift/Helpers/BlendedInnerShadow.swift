@@ -32,7 +32,7 @@ extension View {
   {
     modifier(
       BlendedInnerShadow(
-        shape: Capsule(),
+        shape: Capsule().inset(by: 0.3),
         neutral: .black,
         shadow: .inner(color: .white.opacity(enabled ? opacity : 0), radius: radius, y: y),
         blendMode: .plusLighter,
@@ -45,7 +45,7 @@ extension View {
   {
     modifier(
       BlendedInnerShadow(
-        shape: Capsule(),
+        shape: Capsule().inset(by: 0.3),
         neutral: .white,
         shadow: .inner(color: .black.opacity(enabled ? opacity : 0), radius: radius, y: y),
         blendMode: .plusDarker,
