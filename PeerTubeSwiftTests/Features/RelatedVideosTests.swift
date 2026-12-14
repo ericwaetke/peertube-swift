@@ -316,5 +316,86 @@ extension BaseSuite {
       //        return true
       //      }
     }
+
+    @Test func loadVideosClearsSectionLoadingFlag() async {
+      let recommendation = VideoRecommendation.mockData[0]
+      let store = TestStore(
+        initialState: RelatedVideosFeature.State(isLoading: true)
+      ) {
+        RelatedVideosFeature()
+      }
+      store.exhaustivity = .off
+
+      await store.send(.loadVideos([recommendation]))
+
+      #expect(!store.state.isLoading)
+      #expect(store.state.skeletonCardCount == 3)
+    }
+
+    @Test func loadMetadataIfNeededDoesNotStartSectionLoading() async {
+      let recommendation = VideoRecommendation.mockData[0]
+
+      let store = TestStore(initialState: RelatedVideosFeature.State()) {
+        RelatedVideosFeature()
+      } withDependencies: {
+        try! $0.bootstrapDatabase()
+        $0.channelDiscovery.loadAvatar = { _, _ in "https://example.com/avatar.jpg" }
+        $0.peertubeOrchestrator.syncInstanceInfo = { host, _ in
+          Instance(host: host, scheme: "https")
+        }
+      }
+      store.exhaustivity = .off
+
+      await store.send(.loadVideos([recommendation]))
+      await store.send(.loadMetadataIfNeeded(id: recommendation.id)).finish()
+
+      var receivedCount = 0
+      for _ in 0..<2 {
+        await store.receive { action in
+          switch action {
+          case .avatarLoaded, .instanceLoaded:
+            receivedCount += 1
+            return true
+          default:
+            return false
+          }
+        }
+      }
+
+      #expect(receivedCount == 2)
+      #expect(!store.state.isLoading)
+    }
+
+    @Test func recommendationsLoadFailedClearsSectionLoadingFlag() async {
+      let store = TestStore(
+        initialState: {
+          var state = VideoDetailsFeature.State(
+            host: "home.example", videoId: "current-video", channelId: nil)
+          state.relatedVideos.isLoading = true
+          return state
+        }()
+      ) {
+        VideoDetailsFeature()
+      }
+
+      await store.send(.recommendationsLoadFailed("boom")) {
+        $0.relatedVideos.isLoading = false
+      }
+
+      #expect(!store.state.relatedVideos.isLoading)
+    }
+
+    @Test func loadRecommendedVideosWithoutVideoDetailsDoesNotStartLoading() async {
+      let store = TestStore(
+        initialState: VideoDetailsFeature.State(
+          host: "home.example", videoId: "current-video", channelId: nil)
+      ) {
+        VideoDetailsFeature()
+      }
+
+      await store.send(.loadRecommendedVideos)
+
+      #expect(!store.state.relatedVideos.isLoading)
+    }
   }
 }

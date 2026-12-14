@@ -259,15 +259,17 @@ struct VideoDetailsFeature {
       case .actions, .channelPreview, .description, .comments:
         return .none
       case .loadRecommendedVideos:
-        return .run { [videoDetails = state.videoDetails] send in
-          guard let videoDetails,
-            let uuid = videoDetails.uuid
-          else {
-            print("couldnt load recommendations as videodetails is nil, or no uuid")
-            print(videoDetails)
-            return
-          }
-          print("The UUID is \(uuid)")
+        guard let uuid = state.videoDetails?.uuid else {
+          print("couldnt load recommendations as videodetails is nil, or no uuid")
+          print(state.videoDetails)
+          state.relatedVideos.isLoading = false
+          return .none
+        }
+
+        state.relatedVideos.isLoading = true
+        print("The UUID is \(uuid)")
+
+        return .run { send in
           let related = try await peerSeekClient.getVideoRecommendations(uuid: uuid)
           await send(.recommendedVideosLoaded(related))
           await send(.relatedVideos(.loadVideos(related)))
@@ -280,6 +282,7 @@ struct VideoDetailsFeature {
       case .recommendationsLoadFailed(let message):
         print("Error loading recommendations: \(message)")
         state.recommendedVideos = []
+        state.relatedVideos.isLoading = false
         return .none
       case .relatedVideos(.cards(.element(id: let id, action: .delegate(.videoTapped)))):
         guard let card = state.relatedVideos.cards[id: id],

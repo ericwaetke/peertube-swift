@@ -17,10 +17,17 @@ enum VideoCardVariant {
     }
   }
 
+  var titleSize: CGFloat {
+    switch self {
+    case .small, .medium: 20
+    case .large: 22
+    }
+  }
   var titleFont: Font {
     switch self {
-    case .small, .medium: CustomFont.fjallaOne.swiftUIFont(size: 20, relativeTo: .title3)
-    case .large: CustomFont.fjallaOne.swiftUIFont(size: 22, relativeTo: .title2)
+    case .small, .medium:
+      CustomFont.fjallaOne.swiftUIFont(size: self.titleSize, relativeTo: .title3)
+    case .large: CustomFont.fjallaOne.swiftUIFont(size: self.titleSize, relativeTo: .title2)
     }
   }
 
@@ -54,6 +61,8 @@ struct VideoCardFeature {
     var instanceDisplayAvatarUrl: String?
     var userBadge: UserBadgeFeature.State
     var videoRow: VideoRow?
+
+    var loading: Bool = false
   }
 
   enum Action {
@@ -112,7 +121,6 @@ extension VideoCardFeature.State {
     )
     self.videoRow = row
   }
-
 }
 
 struct VideoCardView: View {
@@ -138,7 +146,6 @@ struct VideoCardView: View {
         }
         .aspectRatio(16 / 9, contentMode: .fit)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 100, maxHeight: .infinity)
-
         .clipShape(.rect(cornerRadius: 8))
         .overlay(
           RoundedRectangle(cornerRadius: 8)
@@ -202,7 +209,6 @@ struct VideoCardView: View {
     HStack(alignment: .top) {
       VStack(alignment: .leading, spacing: 4) {
 
-        // Video Title
         Text(store.videoName)
           .font(store.state.variant.titleFont)
           .lineLimit(2)
@@ -216,7 +222,6 @@ struct VideoCardView: View {
           ViewsAndDate(
             views: store.state.videoViews, videoPublishDate: store.state.videoPublishDate,
             unitStyle: store.state.variant != .small ? .full : .short)
-
         } else {
           ViewsAndDate(
             views: store.state.videoViews, videoPublishDate: store.state.videoPublishDate,
@@ -234,25 +239,94 @@ struct VideoCardView: View {
   }
 
   var body: some View {
-    switch store.state.variant {
+    if store.loading {
+      VideoCardSkeletonView(variant: store.state.variant)
+    } else {
+      switch store.state.variant {
+      case .small:
+        HStack(spacing: 6) {
+          videoThumbnail
+            .padding(.trailing, 8)
+
+          videoDetails
+        }
+        .padding(8)
+        .onTapGesture { store.send(.videoTapped) }
+      case .medium, .large:
+        VStack {
+          videoThumbnail
+
+          videoDetails
+        }
+        .padding(8)
+        .frame(width: store.state.variant.videoCardWidth)
+        .onTapGesture { store.send(.videoTapped) }
+      }
+    }
+  }
+}
+
+struct VideoCardSkeletonView: View {
+  var variant: VideoCardVariant = .medium
+
+  private var thumbnail: some View {
+    RoundedRectangle(cornerRadius: 12)
+      .fill(Color.Backgrounds.card)
+      .skeletonShine()
+      .aspectRatio(16 / 9, contentMode: .fit)
+      .frame(minWidth: 0, maxWidth: .infinity, minHeight: 100, maxHeight: .infinity)
+  }
+
+  private var details: some View {
+    HStack(alignment: .top) {
+      VStack(alignment: .leading, spacing: 4) {
+        RoundedRectangle(cornerRadius: 12)
+          .fill(Color.Backgrounds.card)
+          .frame(height: variant.titleSize)
+          .containerRelativeFrame(.horizontal) { length, _ in
+            CGFloat.random(in: 0.5...1) * length
+          }
+          .skeletonShine()
+
+        RoundedRectangle(cornerRadius: 12)
+          .fill(Color.Backgrounds.card)
+          .frame(height: 12)
+          .containerRelativeFrame(.horizontal) { length, _ in
+            CGFloat.random(in: 0.1...0.3) * length
+          }
+          .skeletonShine()
+
+        RoundedRectangle(cornerRadius: 12)
+          .fill(Color.Backgrounds.card)
+          .frame(height: 12)
+          .containerRelativeFrame(.horizontal) { length, _ in
+            CGFloat.random(in: 0.3...0.7) * length
+          }
+          .skeletonShine()
+      }
+      Spacer()
+    }
+    .padding(.horizontal, 8)
+  }
+
+  var body: some View {
+    switch variant {
     case .small:
       HStack(spacing: 6) {
-        videoThumbnail
+        thumbnail
           .padding(.trailing, 8)
 
-        videoDetails
+        details
       }
       .padding(8)
-      .onTapGesture { store.send(.videoTapped) }
     case .medium, .large:
       VStack {
-        videoThumbnail
+        thumbnail
 
-        videoDetails
+        details
       }
       .padding(8)
-      .frame(width: store.state.variant.videoCardWidth)
-      .onTapGesture { store.send(.videoTapped) }
+      .frame(width: variant.videoCardWidth)
     }
   }
 }
@@ -285,7 +359,8 @@ struct VideoCardView: View {
               instanceDisplayName: "peertube.example.com",
               instanceIconUrl: "https://picsum.photos/40"
             ),
-            videoRow: nil
+            videoRow: nil,
+            loading: true
           ),
           reducer: { VideoCardFeature() }
         )
@@ -315,7 +390,6 @@ struct VideoCardView: View {
               instanceDisplayName: "peertube.example.com",
               instanceIconUrl: "https://picsum.photos/40"
             ),
-            videoRow: nil
           ),
           reducer: { VideoCardFeature() }
         )
