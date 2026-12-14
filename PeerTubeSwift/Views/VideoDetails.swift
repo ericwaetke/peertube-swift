@@ -374,7 +374,6 @@ struct VideoDetails: View {
                   let newValue = !self.store.state.description.descriptionVisible
 
                   self.store.send(.description(.descriptionVisibleChanged(newValue)))
-
                 } label: {
                   VStack(alignment: .leading, spacing: 8) {
                     Text(videoDetails.name ?? "Unknown Video Title")

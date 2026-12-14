@@ -100,11 +100,13 @@ enum RichTextRenderer {
       }
       if let link = frag.link {
         piece[range].link = link
+        piece[range].foregroundColor = Color.Label.action
       }
       if let mention = frag.mention {
+        // TODO: Could we add the profile picture inline?
         piece[range][RichTextAttribute.Mention.self] = mention
-        piece[range].foregroundColor = Color.accentColor
-        piece[range].backgroundColor = Color.accentColor.opacity(0.15)
+        piece[range].foregroundColor = Color.Label.action
+        piece[range].backgroundColor = Color.Fill.transparentPrimary
       }
 
       result.append(piece)

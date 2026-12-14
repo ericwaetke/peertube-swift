@@ -69,10 +69,7 @@ struct VideoDescriptionView: View {
           Spacer()
         }
         .padding(16)
-        .background(
-          Color(uiColor: UIColor.systemFill)
-            .transition(.move(edge: .top))
-        )
+        .background(Color.Backgrounds.disclosure.transition(.move(edge: .top)))
         .overlay(alignment: .top) {
           // Top inset shadow
           LinearGradient(

@@ -49,7 +49,7 @@ struct InnerSectionDisclosureGroup: DisclosureGroupStyle {
     }
     .padding(.top, 8)
     .padding(.bottom, 16)
-    .background(Color(uiColor: UIColor.systemFill).opacity(0.5))
+    .background(Color.Backgrounds.disclosure)
     .overlay(alignment: .top) {
       // Top inset shadow
       LinearGradient(
