@@ -99,10 +99,8 @@ struct UserBadge: View {
         instanceName: store.state.instanceDisplayName,
         instanceImage: store.state.instanceIconUrl
       )
-      .offset(
-        x: self.store.state.variant.instanceIndicatorOffsetX,
-        y: self.store.state.variant.instanceIndicatorOffsetY
-      )
+      .padding(.top, self.store.state.variant.instanceIndicatorOffsetY)
+      .padding(.leading, self.store.state.variant.instanceIndicatorOffsetX)
     }
   }
 

@@ -371,14 +371,14 @@ struct VideoDetails: View {
             .aspectRatio(16 / 9, contentMode: .fit)
           }
           ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-              VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+              VStack(spacing: 16) {
                 Button {
                   let newValue = !self.store.state.description.descriptionVisible
 
                   self.store.send(.description(.descriptionVisibleChanged(newValue)))
                 } label: {
-                  VStack(alignment: .leading, spacing: 8) {
+                  VStack(alignment: .leading, spacing: 16) {
                     Text(videoDetails.name ?? "Unknown Video Title")
                       .font(CustomFont.fjallaOne.swiftUIFont(size: 22, relativeTo: .title2))
                       .fontWeight(.bold)
@@ -419,12 +419,17 @@ struct VideoDetails: View {
               .padding(.bottom, 24)
               .overlay(
                 Rectangle().frame(width: nil, height: 0.33, alignment: .top).foregroundColor(
-                  Color(uiColor: .separator)), alignment: .bottom)
+                  Color(uiColor: .separator)
+                ),
+                alignment: .bottom
+              )
 
               ChannelPreviewView(
                 store: self.store.scope(state: \.channelPreview, action: \.channelPreview)
               )
-              .padding()
+              .padding(.horizontal, 16)
+              .padding(.top, 24)
+              .padding(.bottom, 32)
 
               RelatedVideosView(
                 store: self.store.scope(state: \.relatedVideos, action: \.relatedVideos))

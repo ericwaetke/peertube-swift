@@ -283,12 +283,12 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.21568627655506134,
-            0.1882352977991104,
-            0.27450981736183167
+            0.2855607271194458,
+            0.23819606006145477,
+            0.38705679774284363
           ],
           "alpha": 1,
-          "hex": "#373046"
+          "hex": "#493D63"
         },
         "$extensions": {
           "com.figma.variableId": "VariableID:2043:7320",
@@ -296,8 +296,8 @@
             "ALL_SCOPES"
           ],
           "com.figma.aliasData": {
-            "targetVariableId": "VariableID:f6e918ff17a504dab3fb049219cb1e86735c8da0/-1:-1",
-            "targetVariableName": "COLORS/Darkmode Scale/600",
+            "targetVariableId": "VariableID:8946bd2b84a77f15305a2400ce43334e6d2795b0/-1:-1",
+            "targetVariableName": "COLORS/Darkmode Scale/500",
             "targetVariableSetId": "VariableCollectionId:0a27a7af671838554ba5b88cdf7c9debbe2fd49d/-1:-1",
             "targetVariableSetName": "primitives"
           }

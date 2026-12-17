@@ -329,6 +329,7 @@ struct ChannelPreviewView: View {
 
       subscribeButton
     }
+    .animation(.spring, value: store.state.isSubscribedToChannel)
   }
 
   private var subscribeButton: some View {
@@ -340,11 +341,20 @@ struct ChannelPreviewView: View {
             action: \.notificationBell
           )
         )
+        .transition(.move(edge: .trailing).combined(with: .blurReplace))
       }
-      Button(store.state.isSubscribedToChannel ? "Unsubscribe" : "Subscribe") {
+
+      Button {
         store.send(.subscribeButtonTapped)
+      } label: {
+        Text(store.state.isSubscribedToChannel ? "Unsubscribe" : "Subscribe")
+          .transaction { transaction in
+            transaction.animation = nil
+          }
       }
-      .buttonStyle(RiverButtonToggle(active: !store.state.isSubscribedToChannel))
+      .buttonStyle(
+        store.state.isSubscribedToChannel
+          ? RiverButtonSmall(type: .secondary) : RiverButtonSmall(type: .primary))
     }
   }
 }
